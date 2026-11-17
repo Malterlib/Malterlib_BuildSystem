@@ -844,6 +844,7 @@ namespace NMib::NBuildSystem
 		struct CCMakeGenerateState
 		{
 			NThread::CMutual m_Lock;
+			NException::CExceptionPointer m_pFailure; // Saved exception for callers sharing this generation.
 			bool m_bTried = false;
 		};
 
