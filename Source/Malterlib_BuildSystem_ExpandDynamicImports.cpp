@@ -1868,14 +1868,12 @@ namespace NMib::NBuildSystem
 													)
 												)
 												{
+													// Keep any existing link when adding build ordering for a generated file.
 													pExistingDependency->m_pBuildSystemRegistry->f_CreateChildNoPath
 														(
 															{CBuildSystemSyntax::CValue::fs_Identifier(gc_ConstKey_Dependency_IndirectOrdered)}
 														)
 														->f_SetThisValue({{true}})
-													;
-													pExistingDependency->m_pBuildSystemRegistry->f_CreateChildNoPath({CBuildSystemSyntax::CValue::fs_Identifier(gc_ConstKey_Dependency_Link)})
-														->f_SetThisValue({{false}})
 													;
 												}
 											}
