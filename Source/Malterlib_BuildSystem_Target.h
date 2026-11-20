@@ -18,12 +18,19 @@ namespace NMib::NBuildSystem
 
 		DMibListLinkDS_Link(CTargetDependencyInfo, m_Link);
 		CEntityMutablePointer m_pEntity;
+		NContainer::TCVector<CEntityMutablePointer> m_ReplacedEntities; // Other declarations retained for target property lookup.
+		NContainer::TCMap<CEntity const *, bool> m_MergedPassedOn;      // Passed-on declarations already merged. The value records whether each was indirect.
 		CFilePosition m_Position;
 		bool m_bLink = false;
 		bool m_bExternal = false;
 		bool m_bIndirect = false;
 		bool m_bIndirectOrdered = false;
 		bool m_bObjectLibrary = false;
+		bool m_bOrdered = true;                                         // An unordered dependency still exposes its target's properties.
+		bool m_bPassesOn = false;                                       // False for unlinked None dependencies, even if they order generated files.
+		NStr::CStr m_MergedStage;                                       // Merged values exposed to generators as Dependency.*Evaluated.
+		bool m_bMergedLink = false;
+		bool m_bMergedCompileAfterGenerated = false;
 	};
 
 	struct CTargetFileInfo : public CGroupMember
@@ -73,6 +80,7 @@ namespace NMib::NBuildSystem
 		CDependenciesBackup m_DependenciesBackup;
 
 		NContainer::TCSet<NStr::CStr> m_AlreadyAddedGroups;
+		NEncoding::CEJsonSorted m_MergedDependencies; // Merged dependency values from the previous evaluation.
 
 		bool m_bIsExpanded = false;
 		bool m_bObjectLibrary = false;

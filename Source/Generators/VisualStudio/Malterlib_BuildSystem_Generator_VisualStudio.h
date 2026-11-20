@@ -225,6 +225,7 @@ namespace NMib::NBuildSystem::NVisualStudio
 
 	struct CProjectDependencyDebug
 	{
+		CEntityMutablePointer m_pUnorderedEntity; // Declaration used when the dependency is unordered in this configuration.
 		bool m_bIndirect;
 		bool m_bIndirectOrdered;
 	};

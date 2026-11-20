@@ -5,6 +5,22 @@
 
 namespace NMib::NBuildSystem
 {
+	namespace
+	{
+		// Compile and Link order the named build step. Runtime orders only post-build validation.
+		// None has no ordering requirement.
+		auto fg_DependencyStageRestriction(CStr const &_Stage) -> umint
+		{
+			if (_Stage == "Compile")
+				return 3;
+			if (_Stage == "Link")
+				return 2;
+			if (_Stage == "Runtime")
+				return 1;
+			return 0;
+		}
+	}
+
 	void CBuildSystem::f_GenerateBuildSystem_Workspace
 		(
 			CConfiguration const &_Config
@@ -196,6 +212,46 @@ namespace NMib::NBuildSystem
 
 				TCSet<CTargetInfo *> NewTargetsToProcess;
 
+				// A declaration can use these properties to decide whether to link or order the dependency.
+				auto fSetDeclarationProperties = [&](CEntity &_Declaration, CTargetInfo const &_DependentTarget, bool _bIndirect, bool _bIndirectOrdered)
+					{
+						f_AddExternalProperty(_Declaration, gc_ConstKey_Dependency_ObjectLibrary, _DependentTarget.m_bObjectLibrary);
+						f_AddExternalProperty(_Declaration, gc_ConstKey_Dependency_IndirectEvaluated, _bIndirect);
+						f_AddExternalProperty(_Declaration, gc_ConstKey_Dependency_IndirectOrderedEvaluated, _bIndirectOrdered);
+						f_AddExternalProperty(_Declaration, gc_ConstKey_Dependency_TargetPropertyPath, _DependentTarget.m_pInnerEntity->f_GetPathForGetProperty());
+					}
+				;
+
+				// Use the earliest required stage. Linking requires at least Link, and any declaration can require
+				// waiting for generated files before compiling. An unlinked None declaration passes on nothing,
+				// even if it requires waiting for generated files.
+				auto fMergeDeclaration = [&](CTargetDependencyInfo &o_Dependency, CEntity &_Declaration)
+					{
+						CBuildSystemPropertyInfo StageInfo;
+						auto Stage = f_EvaluateEntityPropertyNoDefault(_Declaration, gc_ConstKey_Dependency_Stage, StageInfo);
+						CStr DeclaredStage = Stage.f_Get().f_IsString() ? Stage.f_Get().f_String() : CStr("Link");
+
+						bool const bLink = f_EvaluateEntityPropertyBool(_Declaration, gc_ConstKey_Dependency_Link, true);
+						if (bLink || DeclaredStage != "None")
+							o_Dependency.m_bPassesOn = true;
+
+						if (bLink)
+						{
+							o_Dependency.m_bMergedLink = true;
+							if (fg_DependencyStageRestriction(DeclaredStage) < fg_DependencyStageRestriction("Link"))
+								DeclaredStage = "Link";
+						}
+
+						if (o_Dependency.m_MergedStage.f_IsEmpty() || fg_DependencyStageRestriction(DeclaredStage) > fg_DependencyStageRestriction(o_Dependency.m_MergedStage))
+							o_Dependency.m_MergedStage = fg_Move(DeclaredStage);
+
+						CBuildSystemPropertyInfo CompileAfterGeneratedInfo;
+						auto CompileAfterGenerated = f_EvaluateEntityPropertyNoDefault(_Declaration, gc_ConstKey_Dependency_CompileAfterGenerated, CompileAfterGeneratedInfo);
+						if (CompileAfterGenerated.f_Get().f_IsBoolean() && CompileAfterGenerated.f_Get().f_Boolean())
+							o_Dependency.m_bMergedCompileAfterGenerated = true;
+					}
+				;
+
 				auto fGetTarget = [&](CStr const &_EntityName, CStr const &_TargetName, CFilePosition const &_Position, CEJsonSorted &&_Properties) -> CTargetInfo *
 					{
 						CTargetInfo *pDependentTarget;
@@ -337,8 +393,38 @@ namespace NMib::NBuildSystem
 							_pTarget->m_bIsExpanded = true;
 
 							TCMap<CTargetInfo *, zbool> ToProcess;
-							TCSet<CEntity *> CreatedThisTime;
+							// Map copies back to their source entities to detect collisions between equally named groups.
+							TCMap<CEntity *, CEntity const *> CreatedThisTime;
 							CEntity *pDistinguisher = nullptr;
+							// The dependencies of a dependency that passes them on to the target are processed for the target too
+							auto fFollowDependencies = [&](CTargetInfo *_pDependentTarget, bool _bIndirect)
+								{
+									ToProcess[_pDependentTarget] = _bIndirect;
+								}
+							;
+							// A passed-on declaration can make a dependency direct or enable it to pass on its own dependencies.
+							// Follow it again in either case so its dependencies inherit the new status.
+							auto fMergePassedOn = [&](CTargetDependencyInfo &o_Dependency, CEntity &_Declaration, CTargetInfo *_pDependentTarget, bool _bIndirect)
+								{
+									bool const bIndirectBefore = o_Dependency.m_bIndirect;
+									bool const bPassedOnBefore = o_Dependency.m_bPassesOn;
+
+									CBuildSystemPropertyInfo OrderedInfo;
+									auto Ordered = f_EvaluateEntityPropertyNoDefault(_Declaration, gc_ConstKey_Dependency_Ordered, OrderedInfo);
+									if (!Ordered.f_Get().f_IsValid() || Ordered.f_Get().f_Boolean())
+										o_Dependency.m_bIndirect = o_Dependency.m_bIndirect && _bIndirect;
+
+									fMergeDeclaration(o_Dependency, _Declaration);
+									if (!o_Dependency.m_bPassesOn || !_pDependentTarget)
+										return;
+
+									if (bPassedOnBefore && o_Dependency.m_bIndirect == bIndirectBefore)
+										return;
+
+									if (f_EvaluateEntityPropertyBool(*_pDependentTarget->m_pInnerEntity, gc_ConstKey_Target_FollowIndirectDependencies, false))
+										fFollowDependencies(_pDependentTarget, o_Dependency.m_bIndirect);
+								}
+							;
 							TCFunction<void (CEntity &_Entity, bool _bRecursive, bool _bIndirect)> fFindDependencies = [&](CEntity &_Entity, bool _bRecursive, bool _bIndirect)
 								{
 									TCLinkedList<TCTuple<CEntity *, zbool>> Dependencies;
@@ -390,8 +476,24 @@ namespace NMib::NBuildSystem
 										bool bIndirect = true;
 										if (_bRecursive)
 										{
-											if (_pTarget->m_DependenciesMap.f_FindEqual(TargetName))
-												continue; // We already have dependency
+											// Keep an existing ordered declaration when merging a passed-on one. An unordered declaration
+											// can yield to an ordered one that requires linking.
+											CTargetDependencyInfo *pMergeInto = nullptr;
+											if (auto *pExisting = _pTarget->m_DependenciesMap.f_FindEqual(TargetName); pExisting && pExisting->m_bOrdered)
+											{
+												// External dependencies have no stage or link settings to merge.
+												if (bExternal)
+													continue;
+
+												// Merge the same declaration again only if it is now reached through a direct dependency.
+												auto MappedMerged = pExisting->m_MergedPassedOn(&ChildEntity);
+												bool &bMergedIndirect = MappedMerged.f_GetResult();
+												if (!MappedMerged.f_WasCreated() && (!bMergedIndirect || _bIndirect))
+													continue;
+
+												bMergedIndirect = _bIndirect;
+												pMergeInto = pExisting;
+											}
 
 											if (!bExpandedDependency)
 											{
@@ -410,39 +512,58 @@ namespace NMib::NBuildSystem
 												TCVector<CEntity *> ToDelete;
 												CEntity *pParent = _pTarget->m_pInnerEntity.f_Get();
 
-												bool bCreatedDistinguisher = false;
-												if (auto pRoot = pParent->m_ChildEntitiesMap.f_FindEqual(Parents.f_GetFirst()->f_GetKey()))
-												{
-													if (!CreatedThisTime.f_FindEqual(pRoot))
+												// Only copies from the same source group can share a group. Equal names can come from
+												// the target or the workspace and carry different settings.
+												auto fCopyCollides = [&](CEntity &_Parent) -> bool
 													{
-														if (!pDistinguisher)
+														auto *pCopyParent = &_Parent;
+														for (auto &pSourceParent : Parents)
 														{
-															CEntityKey Key;
-															Key.m_Type = EEntityType_Group;
-															umint iDistinguish = 0;
-															Key.m_Name.m_Value = fg_Format("Dependency Distinguisher {}", iDistinguish);
-															while (auto *pOldDistinguisher = pParent->m_ChildEntitiesMap.f_FindEqual(Key))
-															{
-																if (pOldDistinguisher->f_HasOnlyGroups())
-																{
-																	pParent->m_ChildEntitiesMap.f_Remove(Key);
-																	break;
-																}
-																else
-																{
-																	++iDistinguish;
-																	Key.m_Name.m_Value = fg_Format("Dependency Distinguisher {}", iDistinguish);
-																}
-															}
-															auto Mapped = pParent->m_ChildEntitiesMap(Key, pParent);
-															auto &NewDependency = Mapped.f_GetResult();
-															NewDependency.f_DataWritable().m_Position = pParent->f_Data().m_Position;
-															pDistinguisher = &NewDependency;
-															ToDelete.f_Insert(&NewDependency);
-															bCreatedDistinguisher = true;
+															auto *pCopy = pCopyParent->m_ChildEntitiesMap.f_FindEqual(pSourceParent->f_GetKey());
+															if (!pCopy)
+																return false;
+
+															auto *pCopyOf = CreatedThisTime.f_FindEqual(pCopy);
+															if (!pCopyOf || *pCopyOf != pSourceParent)
+																return true;
+
+															pCopyParent = pCopy;
 														}
-														pParent = pDistinguisher;
+
+														return true;
 													}
+												;
+
+												bool bCreatedDistinguisher = false;
+												if (fCopyCollides(*pParent))
+												{
+													if (!pDistinguisher || fCopyCollides(*pDistinguisher))
+													{
+														CEntityKey Key;
+														Key.m_Type = EEntityType_Group;
+														umint iDistinguish = 0;
+														Key.m_Name.m_Value = fg_Format("Dependency Distinguisher {}", iDistinguish);
+														while (auto *pOldDistinguisher = pParent->m_ChildEntitiesMap.f_FindEqual(Key))
+														{
+															if (pOldDistinguisher->f_HasOnlyGroups())
+															{
+																pParent->m_ChildEntitiesMap.f_Remove(Key);
+																break;
+															}
+															else
+															{
+																++iDistinguish;
+																Key.m_Name.m_Value = fg_Format("Dependency Distinguisher {}", iDistinguish);
+															}
+														}
+														auto Mapped = pParent->m_ChildEntitiesMap(Key, pParent);
+														auto &NewDependency = Mapped.f_GetResult();
+														NewDependency.f_DataWritable().m_Position = pParent->f_Data().m_Position;
+														pDistinguisher = &NewDependency;
+														ToDelete.f_Insert(&NewDependency);
+														bCreatedDistinguisher = true;
+													}
+													pParent = pDistinguisher;
 												}
 
 												CEntity *pRootCreated = nullptr;
@@ -473,7 +594,7 @@ namespace NMib::NBuildSystem
 															}
 														}
 
-														CreatedThisTime[&NewDependency];
+														CreatedThisTime[&NewDependency] = pSourceParent;
 														ToDelete.f_Insert(&NewDependency);
 														pParent = &NewDependency;
 														if (!pRootCreated)
@@ -483,7 +604,7 @@ namespace NMib::NBuildSystem
 													{
 														pParent = &Mapped.f_GetResult();
 														DCheck(pSourceParent->f_GetKey().m_Type != EEntityType_Dependency);
-														DCheck(CreatedThisTime.f_FindEqual(&Mapped.f_GetResult()));
+														DCheck(CreatedThisTime.f_FindEqual(pParent) && CreatedThisTime[pParent] == pSourceParent);
 													}
 												}
 
@@ -499,7 +620,20 @@ namespace NMib::NBuildSystem
 													fp_EvaluateDataRecursive(*pRootCreated, Deleted);
 												pEntity = pParent;
 
-												if (Deleted.f_FindEqual(pEntity) || !(bExternal || f_EvaluateEntityPropertyBool(*pEntity, gc_ConstKey_Dependency_Indirect, false)))
+												bool const bPassedOn
+													= !Deleted.f_FindEqual(pEntity) && (bExternal || f_EvaluateEntityPropertyBool(*pEntity, gc_ConstKey_Dependency_Indirect, false))
+												;
+												// Evaluate the copy in the receiving target. Keep it only if it supplies a new ordered
+												// dependency, since retaining duplicates would add another declaration on each pass.
+												if (bPassedOn && pMergeInto)
+												{
+													auto *pDependentTarget = Workspace.m_Targets.f_FindEqual(TargetName);
+													if (pDependentTarget)
+														fSetDeclarationProperties(*pEntity, *pDependentTarget, _bIndirect, false);
+													fMergePassedOn(*pMergeInto, *pEntity, pDependentTarget, _bIndirect);
+												}
+
+												if (!bPassedOn || pMergeInto)
 												{
 													ToDelete = ToDelete.f_Reverse();
 													for (auto &pToDelete : ToDelete)
@@ -521,6 +655,15 @@ namespace NMib::NBuildSystem
 												{
 													CreatedThisTime.f_Remove(pEntity);
 													pEntity->m_pParent->m_ChildEntitiesMap.f_Remove(pEntity);
+													continue;
+												}
+
+												if (pMergeInto)
+												{
+													auto *pDependentTarget = Workspace.m_Targets.f_FindEqual(TargetName);
+													if (pDependentTarget)
+														fSetDeclarationProperties(*pEntity, *pDependentTarget, _bIndirect, false);
+													fMergePassedOn(*pMergeInto, *pEntity, pDependentTarget, _bIndirect);
 													continue;
 												}
 											}
@@ -548,20 +691,41 @@ namespace NMib::NBuildSystem
 											if (pDependentTarget->m_TriedDependenciesMap(pDependentTarget->f_GetName()).f_WasCreated())
 												bDependencyAdded = true;
 
-											auto &Dep = _pTarget->m_DependenciesMap(pDependentTarget->f_GetName()).f_GetResult();
+											auto MappedDep = _pTarget->m_DependenciesMap(pDependentTarget->f_GetName());
+											auto &Dep = MappedDep.f_GetResult();
+											bool const bDeclarationIndirect = (bIndirect && !_bRecursive) || _bIndirect;
+											bool const bDeclarationIndirectOrdered = !_bRecursive && f_EvaluateEntityPropertyBool(ChildEntity, gc_ConstKey_Dependency_IndirectOrdered, false);
+											fSetDeclarationProperties(*pEntity, *pDependentTarget, bDeclarationIndirect, bDeclarationIndirectOrdered);
+
+											// Evaluate in the receiving target so passed-on conditions use its settings.
+											// Build systems without Dependency.Ordered treat declarations as ordered.
+											CBuildSystemPropertyInfo OrderedInfo;
+											auto Ordered = f_EvaluateEntityPropertyNoDefault(*pEntity, gc_ConstKey_Dependency_Ordered, OrderedInfo);
+											bool const bOrdered = !Ordered.f_Get().f_IsValid() || Ordered.f_Get().f_Boolean();
+
+											fMergeDeclaration(Dep, *pEntity);
 
 											_pTarget->m_DependenciesOrdered.f_Insert(Dep);
+											// Generators use the ordered declaration. Keep the others so their expressions can still
+											// read the dependency target's properties.
+											if (!MappedDep.f_WasCreated() && Dep.m_pEntity.f_Get() && Dep.m_pEntity.f_Get() != pEntity)
+											{
+												if (Dep.m_bOrdered && !bOrdered)
+												{
+													Dep.m_ReplacedEntities.f_Insert(fg_Explicit(pEntity));
+													continue;
+												}
+												Dep.m_ReplacedEntities.f_Insert(Dep.m_pEntity);
+											}
+											// Across ordered declarations, a single direct declaration makes the dependency direct.
+											// A single IndirectOrdered declaration also suffices.
+											bool const bMergeIndirect = !MappedDep.f_WasCreated() && Dep.m_bOrdered && bOrdered;
 											Dep.m_pEntity = fg_Explicit(pEntity);
 											Dep.m_Position = pEntity->f_Data().m_Position;
-											Dep.m_bIndirect = (bIndirect && !_bRecursive) || _bIndirect;
-											Dep.m_bIndirectOrdered = !_bRecursive && f_EvaluateEntityPropertyBool(ChildEntity, gc_ConstKey_Dependency_IndirectOrdered, false);
+											Dep.m_bIndirect = bMergeIndirect ? Dep.m_bIndirect && bDeclarationIndirect : bDeclarationIndirect;
+											Dep.m_bIndirectOrdered = bMergeIndirect ? Dep.m_bIndirectOrdered || bDeclarationIndirectOrdered : bDeclarationIndirectOrdered;
 											Dep.m_bObjectLibrary = pDependentTarget->m_bObjectLibrary;
-
-											f_AddExternalProperty(*Dep.m_pEntity, gc_ConstKey_Dependency_ObjectLibrary, Dep.m_bObjectLibrary);
-
-											f_AddExternalProperty(*Dep.m_pEntity, gc_ConstKey_Dependency_IndirectEvaluated, Dep.m_bIndirect);
-
-											f_AddExternalProperty(*Dep.m_pEntity, gc_ConstKey_Dependency_IndirectOrderedEvaluated, Dep.m_bIndirectOrdered);
+											Dep.m_bOrdered = bOrdered || (!MappedDep.f_WasCreated() && Dep.m_bOrdered);
 
 											bool bFollowIndirectDependencies = f_EvaluateEntityPropertyBool
 												(
@@ -577,7 +741,10 @@ namespace NMib::NBuildSystem
 											if (!TargetsAlreadyProcessed.f_FindEqual(pDependentTarget))
 												NewTargetsToProcess[pDependentTarget];
 
-											ToProcess[pDependentTarget] = Dep.m_bIndirect;
+											// Follow dependencies only when the merged declaration passes them on. Use its current direct
+											// or indirect status even if an earlier pass reached it differently.
+											if (Dep.m_bOrdered && Dep.m_bPassesOn)
+												fFollowDependencies(pDependentTarget, Dep.m_bIndirect);
 										}
 									}
 								}
@@ -608,6 +775,8 @@ namespace NMib::NBuildSystem
 							TCVector<CStr> ExternalDependencies;
 							TCVector<CStr> DependencyInjectionGroups;
 
+							// Dependency entities are recreated on each pass. Compare their merged values to detect convergence.
+							CEJsonSorted MergedDependencies = EJsonType_Object;
 							for (auto &Dependency : _pTarget->m_DependenciesOrdered)
 							{
 								Dependencies.f_Insert(Dependency.m_pEntity->f_GetPathForGetProperty());
@@ -624,18 +793,47 @@ namespace NMib::NBuildSystem
 								if (!pDependentTarget)
 									fs_ThrowError(Dependency.m_pEntity->f_Data().m_Position, "Internal error dependency not found: '{}'"_f << TargetName);
 
-								DependencyInjectionGroups.f_Insert
-									(
-										f_EvaluateEntityPropertyStringArray(*pDependentTarget->m_pInnerEntity, gc_ConstKey_Target_DependencyInjectionGroups, TCVector<CStr>())
-									)
-								;
+								// An unlinked None dependency can order compilation, but its injections may require linking
+								// the dependency and are therefore skipped.
+								if (Dependency.m_bOrdered && Dependency.m_bPassesOn)
+								{
+									DependencyInjectionGroups.f_Insert
+										(
+											f_EvaluateEntityPropertyStringArray(*pDependentTarget->m_pInnerEntity, gc_ConstKey_Target_DependencyInjectionGroups, TCVector<CStr>())
+										)
+									;
+								}
+
+								auto TargetPropertyPath = pDependentTarget->m_pInnerEntity->f_GetPathForGetProperty();
+								for (auto &pReplacedEntity : Dependency.m_ReplacedEntities)
+									f_AddExternalProperty(*pReplacedEntity, gc_ConstKey_Dependency_TargetPropertyPath, TargetPropertyPath);
+								// Unordered indirect dependencies still expose their target's properties.
+								f_AddExternalProperty(*Dependency.m_pEntity, gc_ConstKey_Dependency_TargetPropertyPath, TargetPropertyPath);
+
+								f_AddExternalProperty(*Dependency.m_pEntity, gc_ConstKey_Dependency_StageEvaluated, Dependency.m_MergedStage);
+								f_AddExternalProperty(*Dependency.m_pEntity, gc_ConstKey_Dependency_LinkEvaluated, Dependency.m_bMergedLink);
+								f_AddExternalProperty(*Dependency.m_pEntity, gc_ConstKey_Dependency_CompileAfterGeneratedEvaluated, Dependency.m_bMergedCompileAfterGenerated);
+								// Keep the ordering decision from the individual declarations. Re-evaluating the chosen
+								// declaration with merged settings can give a different answer.
+								f_AddExternalProperty(*Dependency.m_pEntity, gc_ConstKey_Dependency_OrderedEvaluated, Dependency.m_bOrdered);
+								// Generators use the merged indirect flags. Each declaration was evaluated with its own flags.
+								f_AddExternalProperty(*Dependency.m_pEntity, gc_ConstKey_Dependency_IndirectEvaluated, Dependency.m_bIndirect);
+								f_AddExternalProperty(*Dependency.m_pEntity, gc_ConstKey_Dependency_IndirectOrderedEvaluated, Dependency.m_bIndirectOrdered);
+
+								// Merged dependencies can change when the target is reevaluated, so include them in the convergence check.
+								auto &Merged = MergedDependencies[TargetName];
+								Merged = EJsonType_Array;
+								Merged.f_Insert(Dependency.m_MergedStage);
+								Merged.f_Insert(Dependency.m_bMergedLink);
+								Merged.f_Insert(Dependency.m_bMergedCompileAfterGenerated);
+								Merged.f_Insert(Dependency.m_bIndirect);
+								Merged.f_Insert(Dependency.m_bIndirectOrdered);
+								Merged.f_Insert(Dependency.m_bOrdered);
 
 								if (Dependency.m_bIndirect && !Dependency.m_bIndirectOrdered)
 									continue;
 
-								bool bDoLink = f_EvaluateEntityPropertyBool(*Dependency.m_pEntity, gc_ConstKey_Dependency_Link, true);
-
-								if (bDoLink)
+								if (Dependency.m_bMergedLink)
 								{
 									Dependency.m_bLink = true;
 
@@ -646,10 +844,9 @@ namespace NMib::NBuildSystem
 											DependencyFiles.f_Insert(FileToAdd);
 									}
 								}
-								auto TargetPropertyPath = pDependentTarget->m_pInnerEntity->f_GetPathForGetProperty();
-								DependencyTargets.f_Insert(TargetPropertyPath);
-
-								f_AddExternalProperty(*Dependency.m_pEntity, gc_ConstKey_Dependency_TargetPropertyPath, TargetPropertyPath);
+								// Xcode uses this list to make pre-build scripts wait for dependency files.
+								if (Dependency.m_bOrdered)
+									DependencyTargets.f_Insert(TargetPropertyPath);
 							}
 
 							auto fAddNameList = [&](CPropertyKeyReference const &_Key, TCVector<CStr> &&_Names) -> bool
@@ -663,7 +860,9 @@ namespace NMib::NBuildSystem
 								}
 							;
 
-							bool bChanged = false;
+							bool bChanged = MergedDependencies != _pTarget->m_MergedDependencies;
+							if (bChanged)
+								_pTarget->m_MergedDependencies = fg_Move(MergedDependencies);
 
 							if (!_DependencyFilesName.f_IsEmpty())
 							{
