@@ -1933,12 +1933,15 @@ namespace NMib::NBuildSystem
 											)
 										;
 
-										Target.m_Dependencies[TargetName];
+										auto &NewDependency = Target.m_Dependencies[TargetName];
 										CBuildSystemSyntax::CRootKey Name = {CBuildSystemSyntax::CKeyPrefixOperator::fs_Entity(mp_StringCache, gc_ConstString_Dependency)};
 
 										// An inferred file dependency orders the build without linking the producer.
 										auto pNewDependency = Target.m_pBuildSystemRegistry->f_CreateChildNoPath(Name, true);
 										pNewDependency->f_SetThisValue(CBuildSystemSyntax::CRootValue{{TargetName}});
+										// Keep the registry entry and value so case disambiguation can rename this dependency.
+										NewDependency.m_pValue = &pNewDependency->f_GetThisValue().m_Value;
+										NewDependency.m_pBuildSystemRegistry = pNewDependency;
 										if (TargetName.f_StartsWith("Lib_"))
 										{
 											pNewDependency->f_CreateChildNoPath({CBuildSystemSyntax::CValue::fs_Identifier(gc_ConstKey_Dependency_IndirectOrdered)})
