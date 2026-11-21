@@ -393,13 +393,19 @@ namespace NMib::NBuildSystem
 							_pTarget->m_bIsExpanded = true;
 
 							TCMap<CTargetInfo *, zbool> ToProcess;
+							// Keep discovery order stable across generations, independent of target addresses.
+							TCVector<CTargetInfo *> ToProcessOrder;
 							// Map copies back to their source entities to detect collisions between equally named groups.
 							TCMap<CEntity *, CEntity const *> CreatedThisTime;
 							CEntity *pDistinguisher = nullptr;
-							// The dependencies of a dependency that passes them on to the target are processed for the target too
+							// Coalesce requests while a dependency is queued and use the latest flags.
+							// Once processed, it can be queued again.
 							auto fFollowDependencies = [&](CTargetInfo *_pDependentTarget, bool _bIndirect)
 								{
-									ToProcess[_pDependentTarget] = _bIndirect;
+									auto MappedToProcess = ToProcess(_pDependentTarget);
+									if (MappedToProcess.f_WasCreated())
+										ToProcessOrder.f_Insert(_pDependentTarget);
+									MappedToProcess.f_GetResult() = _bIndirect;
 								}
 							;
 							// A passed-on declaration can make a dependency direct or enable it to pass on its own dependencies.
@@ -752,21 +758,18 @@ namespace NMib::NBuildSystem
 
 							fFindDependencies(*_pTarget->m_pOuterEntity, false, false);
 
-							while (!ToProcess.f_IsEmpty())
+							for (umint iToProcess = 0; iToProcess < ToProcessOrder.f_GetLen(); ++iToProcess)
 							{
-								auto ThisTime = fg_Move(ToProcess);
-								DMibMovedFromValid(ToProcess);
+								CTargetInfo *pDependency = ToProcessOrder[iToProcess];
+								bool const bIndirect = *ToProcess.f_FindEqual(pDependency);
+								ToProcess.f_Remove(pDependency);
 
-								for (auto &bIndirect : ThisTime)
-								{
-									auto &Depenency = *ThisTime.fs_GetKey(bIndirect);
-									if (!Depenency.m_bIsExpanded)
-										continue;
+								if (!pDependency->m_bIsExpanded)
+									continue;
 
-									fFindDependencies(*Depenency.m_pOuterEntity, true, bIndirect);
-									pDistinguisher = nullptr;
-									CreatedThisTime.f_Clear();
-								}
+								fFindDependencies(*pDependency->m_pOuterEntity, true, bIndirect);
+								pDistinguisher = nullptr;
+								CreatedThisTime.f_Clear();
 							}
 
 							TCVector<CStr> DependencyFiles;
