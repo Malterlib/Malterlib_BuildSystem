@@ -770,7 +770,8 @@ fi
 							}
 						;
 
-						auto ScriptContents = fReplaceVariables(CustomCommandLine.m_Value.f_Get().f_String()).f_EscapeStrNoQuotes("\\'\r\n\t", "\\'rnt");
+						// Leave shell quoting intact. CBuildScript::f_GetScriptSetting escapes the project value.
+						auto ScriptContents = fReplaceVariables(CustomCommandLine.m_Value.f_Get().f_String());
 						CStr WorkingDirectory = fp_GetConfigValue(File.m_EnabledConfigs, Configuration, gc_ConstKey_Compile_Custom_WorkingDirectory, EEJsonType_String, false)
 							.m_Value
 							.f_Get()
