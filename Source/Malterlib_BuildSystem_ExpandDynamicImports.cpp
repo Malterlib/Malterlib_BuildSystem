@@ -1540,6 +1540,11 @@ namespace NMib::NBuildSystem
 
 						CImportTarget NextTarget;
 
+						// A commandless block contributes file prerequisites through dependency inference,
+						// even though it has no build step of its own.
+						TCSet<CBuildSystemRegistry *> CompilesWithInputs;
+						TCSet<CBuildSystemRegistry *> CompilesWithCommands;
+
 						Registry.f_TransformFunc
 							(
 								[&](CBuildSystemRegistry &o_This)
@@ -1646,7 +1651,30 @@ namespace NMib::NBuildSystem
 										{
 											for (auto &Entry : pArray->f_Array().m_Array)
 												NextTarget.m_Inputs[CStr::fs_ToStr(Entry)];
+											if (auto *pCompile = o_This.f_GetParent())
+												CompilesWithInputs[pCompile];
 										}
+									}
+									while (false)
+										;
+
+									do
+									{
+										auto &Name = o_This.f_GetName();
+
+										if (!Name.f_IsValue())
+											break;
+
+										auto &KeyValue = Name.m_Value.f_GetAsType<CBuildSystemSyntax::CValue>();
+
+										if (!KeyValue.f_IsIdentifier() || !KeyValue.f_Identifier().f_IsNameConstantString())
+											break;
+
+										if (KeyValue.f_Identifier().f_NameConstantString() != gc_ConstKey_Compile_Custom_CommandLine.m_Name)
+											break;
+
+										if (auto *pCompile = o_This.f_GetParent())
+											CompilesWithCommands[pCompile];
 									}
 									while (false)
 										;
@@ -2042,6 +2070,24 @@ namespace NMib::NBuildSystem
 										}
 									)
 								;
+							}
+						}
+
+						// Once dependency inference has used the inputs, omit commandless blocks and any
+						// file or group entries they leave empty.
+						for (auto *pCompile : CompilesWithInputs)
+						{
+							if (CompilesWithCommands.f_FindEqual(pCompile))
+								continue;
+							auto *pEmpty = pCompile;
+							auto *pParent = pEmpty->f_GetParent();
+							while (pParent)
+							{
+								pParent->f_DeleteChild(pEmpty);
+								if (pParent->f_HasChildren() || !pParent->f_GetParent())
+									break;
+								pEmpty = pParent;
+								pParent = pEmpty->f_GetParent();
 							}
 						}
 
