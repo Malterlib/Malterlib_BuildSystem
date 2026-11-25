@@ -115,15 +115,47 @@ namespace NMib::NBuildSystem
 
 	bool CBuildSystem::CRepoFilter::f_IsEmpty() const
 	{
-		return (m_NameWildcard.f_IsEmpty() || m_NameWildcard == "*") && m_Type.f_IsEmpty() && m_Branch.f_IsEmpty() && m_Tags.f_IsEmpty() && !m_bOnlyChanged && !m_bFormat && !m_bTidy;
+		return f_MatchesAllNames() && m_Type.f_IsEmpty() && m_Branch.f_IsEmpty() && m_Tags.f_IsEmpty() && !m_bOnlyChanged && !m_bFormat && !m_bTidy;
+	}
+
+	bool CBuildSystem::CRepoFilter::f_MatchesAllNames() const
+	{
+		return m_NameWildcards.f_Contains("*") >= 0;
+	}
+
+	bool CBuildSystem::CRepoFilter::f_MatchesNoNames() const
+	{
+		return m_NameWildcards.f_IsEmpty();
+	}
+
+	// An undefined Git root matches only a name filter for '.'. It has no repository settings
+	// to test. A Perforce root has a definition of type Root.
+	bool CBuildSystem::CRepoFilter::f_MatchesRootWithoutDefinition() const
+	{
+		CRepoFilter WithoutName = *this;
+		WithoutName.m_NameWildcards = {"*"};
+		if (!WithoutName.f_IsEmpty())
+			return false;
+
+		return f_MatchesName(".");
+	}
+
+	// _Name is relative to the base directory. Use "." for the root.
+	bool CBuildSystem::CRepoFilter::f_MatchesName(NStr::CStr const &_Name) const
+	{
+		if (f_MatchesAllNames())
+			return true;
+
+		return NStr::fg_StrMatchesAnyWildcardInContainer<NStr::EMatchWildcardResult_WholeStringMatchedAndPatternExhausted>(_Name, m_NameWildcards);
 	}
 
 	CBuildSystem::CRepoFilter CBuildSystem::CRepoFilter::fs_ParseParams(NEncoding::CEJsonSorted const &_Params)
 	{
 		CBuildSystem::CRepoFilter Filter;
 
+		// The command line accepts a JSON array or comma-separated wildcards.
 		if (auto pValue = _Params.f_GetMember(gc_ConstString_RepoName))
-			Filter.m_NameWildcard = pValue->f_String();
+			Filter.m_NameWildcards = pValue->f_StringArray();
 		if (auto pValue = _Params.f_GetMember(gc_ConstString_RepoType))
 			Filter.m_Type = pValue->f_String();
 		if (auto pValue = _Params.f_GetMember(gc_ConstString_RepoBranch))
