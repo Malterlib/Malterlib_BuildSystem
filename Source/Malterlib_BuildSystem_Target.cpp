@@ -22,6 +22,12 @@ namespace NMib::NBuildSystem
 		return CStr();
 	}
 
+	// Target names give a stable order across generations.
+	COrdering_Strong CTargetInfo::CCompareByName::operator () (CTargetInfo const *_pLeft, CTargetInfo const *_pRight) const
+	{
+		return _pLeft->f_GetName() <=> _pRight->f_GetName();
+	}
+
 	CTargetInfo::CTargetInfo() = default;
 
 	CTargetInfo::CTargetInfo(CWorkspaceInfo *_pWorkspace)

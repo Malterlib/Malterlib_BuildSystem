@@ -199,18 +199,20 @@ namespace NMib::NBuildSystem
 			bDependencyAdded = false;
 			f_CheckCancelledException();
 
-			TCSet<CTargetInfo *> TargetsToProcess;
+			// Dependency discovery order determines the order of injected settings.
+			// Sort by name so target addresses cannot change that order between generations.
+			TCSet<CTargetInfo *, CTargetInfo::CCompareByName> TargetsToProcess;
 			for (auto &TargetInfo : Workspace.m_Targets)
 				TargetsToProcess[&TargetInfo];
 
-			TCSet<CTargetInfo *> TargetsAlreadyProcessed;
+			TCSet<CTargetInfo *, CTargetInfo::CCompareByName> TargetsAlreadyProcessed;
 
 			while (!TargetsToProcess.f_IsEmpty())
 			{
 				TargetsAlreadyProcessed += TargetsToProcess;
 				f_CheckCancelledException();
 
-				TCSet<CTargetInfo *> NewTargetsToProcess;
+				TCSet<CTargetInfo *, CTargetInfo::CCompareByName> NewTargetsToProcess;
 
 				// A declaration can use these properties to decide whether to link or order the dependency.
 				auto fSetDeclarationProperties = [&](CEntity &_Declaration, CTargetInfo const &_DependentTarget, bool _bIndirect, bool _bIndirectOrdered)
