@@ -337,6 +337,9 @@ namespace NMib::NBuildSystem
 	{
 		co_await ECoroutineFlag_CaptureMalterlibExceptions;
 
+		if (_Filter.f_MatchesNoNames())
+			co_return ERetry_None;
+
 		if (_GenerateOptions.m_BaseBranch && *_GenerateOptions.m_BaseBranch == _Branch)
 			co_return DMibErrorInstance("A branch can't be its own base branch");
 
@@ -417,6 +420,9 @@ namespace NMib::NBuildSystem
 	TCUnsafeFuture<CBuildSystem::ERetry> CBuildSystem::f_Action_Repository_Unbranch(CGenerateOptions const &_GenerateOptions, CRepoFilter const &_Filter, ERepoBranchFlag _Flags)
 	{
 		co_await ECoroutineFlag_CaptureMalterlibExceptions;
+
+		if (_Filter.f_MatchesNoNames())
+			co_return ERetry_None;
 
 		CGenerateEphemeralState GenerateState;
 		if (ERetry Retry = co_await fp_GeneratePrepare(_GenerateOptions, GenerateState, nullptr); Retry != ERetry_None)

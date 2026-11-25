@@ -99,21 +99,7 @@ namespace NMib::NBuildSystem
 			}
 		}
 
-		// Only a name filter can match a root without a definition, which has no type, tags or settings to match
-		auto fRootMatchesFilter = [&]() -> bool
-			{
-				CRepoFilter WithoutName = _Filter;
-				WithoutName.m_NameWildcard.f_Clear();
-				if (!WithoutName.f_IsEmpty())
-					return false;
-
-				return _Filter.m_NameWildcard.f_IsEmpty()
-					|| NStr::fg_StrMatchWildcard(".", _Filter.m_NameWildcard.f_GetStr()) == NStr::EMatchWildcardResult_WholeStringMatchedAndPatternExhausted
-				;
-			}
-		;
-
-		if (!bHasRoot && fRootMatchesFilter() && CFile::fs_FileExists(f_GetBaseDir() / ".git", EFileAttrib_Directory | EFileAttrib_File))
+		if (!bHasRoot && _Filter.f_MatchesRootWithoutDefinition() && CFile::fs_FileExists(f_GetBaseDir() / ".git", EFileAttrib_Directory | EFileAttrib_File))
 		{
 			auto UrlResult = co_await Launches.f_Launch(f_GetBaseDir(), {"config", "--get", "remote.origin.url"}, {}, CProcessLaunchActor::ESimpleLaunchFlag_None);
 			auto MainBranchInfo = fg_GetMainRepoBranchInfo(f_GetBaseDir(), FilteredRepositories.m_ReposOrdered);

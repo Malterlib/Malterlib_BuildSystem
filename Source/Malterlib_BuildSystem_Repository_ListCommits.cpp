@@ -340,17 +340,20 @@ namespace NMib::NBuildSystem
 
 		TCSet<CStr> ShowRepos;
 		{
-			auto Repos = (co_await fg_GetFilteredRepos(_Filter, *this, mp_Data, EGetRepoFlag::mc_None)).f_GetAllRepos();
+			// The filters apply to the Perforce root's entry as to the other repositories, with its type Root
+			CRepoFilter Filter = _Filter;
+			Filter.m_bIncludePerforceRoot = true;
+			auto Repos = (co_await fg_GetFilteredRepos(Filter, *this, mp_Data, EGetRepoFlag::mc_None)).f_GetAllRepos();
 			for (auto Repo : Repos)
 				ShowRepos[fg_Get<0>(Repo).m_Location];
 		}
 
 		bool bIsPerforceRoot = co_await fg_IsPerforceRoot(*this);
 
-		// The Perforce root is listed where the name filter selects it, as ".".
-		bool bListPerforceRoot = bIsPerforceRoot && _Filter.f_MatchesName(".");
-		if (bListPerforceRoot)
-			ShowRepos[f_GetBaseDir()];
+		bool bListPerforceRoot = bIsPerforceRoot && ShowRepos.f_FindEqual(f_GetBaseDir());
+
+		if (_Filter.f_MatchesNoNames())
+			co_return ERetry_None;
 
 		TCSharedPointer<CFilteredRepos> pFilteredRepositories = fg_Construct(co_await fg_GetFilteredRepos(CRepoFilter(), *this, mp_Data, EGetRepoFlag::mc_IncludeRepoCommit));
 		auto &FilteredRepositories = *pFilteredRepositories;
