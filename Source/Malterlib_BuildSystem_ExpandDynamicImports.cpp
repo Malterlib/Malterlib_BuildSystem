@@ -722,10 +722,13 @@ namespace NMib::NBuildSystem
 			CStr CmakeExecutable;
 			TCVector<CStr> Params;
 
+			// CMake records its invocation path in generated commands. Use the spelling in Builtin.MToolExe
+			// so the cache can map those commands even when the OS resolves the path's symlinks.
+			CStr ProgramDirectory = CFile::fs_GetPath(mp_MToolExe.f_String());
 #ifdef DMalterlibBuildSystem_EmbedCMake
-			CmakeExecutable = CFile::fs_GetProgramDirectory() / "MToolCMake";
+			CmakeExecutable = ProgramDirectory / "MToolCMake";
 #else
-			CmakeExecutable = CFile::fs_GetProgramDirectory() + "/cmake";
+			CmakeExecutable = ProgramDirectory / "cmake";
 #endif
 #ifdef DPlatformFamily_Windows
 			CmakeExecutable += ".exe";
