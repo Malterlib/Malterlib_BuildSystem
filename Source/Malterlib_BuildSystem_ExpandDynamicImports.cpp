@@ -482,6 +482,7 @@ namespace NMib::NBuildSystem
 		CStr Architecture = f_EvaluateEntityPropertyString(_Entity, gc_ConstKey_Architecture);
 		TCVector<CStr> CmakePaths = f_EvaluateEntityPropertyStringArray(_Entity, gc_ConstKey_Import_CMake_Path, TCVector<CStr>());
 		TCVector<CStr> CmakeVariablesWithPaths = f_EvaluateEntityPropertyStringArray(_Entity, gc_ConstKey_Import_CMake_VariablesWithPaths, TCVector<CStr>());
+		CEJsonSorted CmakeEnvironmentWithPaths = f_EvaluateEntityProperty(_Entity, gc_ConstKey_Import_CMake_EnvironmentWithPaths).f_Move();
 		CStr CmakeSystemName = f_EvaluateEntityPropertyString(_Entity, gc_ConstKey_Import_CMake_SystemName, CStr());
 		CStr CmakeSystemProcessor = f_EvaluateEntityPropertyString(_Entity, gc_ConstKey_Import_CMake_SystemProcessor, CStr());
 		CStr CmakeCompiler = f_EvaluateEntityPropertyString(_Entity, gc_ConstKey_Import_CMake_CCompiler, CStr());
@@ -499,6 +500,7 @@ namespace NMib::NBuildSystem
 				fAddStringHash(o_DependenciesHash, Architecture, gc_ConstString_Architecture.m_String, false);
 				fAddStringHash(o_DependenciesHash, "{}"_f << CmakePaths, "Import.CMake_Path", false);
 				fAddStringHash(o_DependenciesHash, "{}"_f << CmakeVariablesWithPaths, "Import.CMake_VariablesWithPaths", false);
+				fAddStringHash(o_DependenciesHash, "{}"_f << CmakeEnvironmentWithPaths, "Import.CMake_EnvironmentWithPaths", false);
 				fAddStringHash(o_DependenciesHash, CmakeSystemName, "Import.CMake_SystemName", false);
 				fAddStringHash(o_DependenciesHash, CmakeSystemProcessor, "Import.CMake_SystemProcessor", false);
 				fAddStringHash(o_DependenciesHash, CmakeCompiler, "Import.CMake_CCompiler", false);
@@ -793,6 +795,20 @@ namespace NMib::NBuildSystem
 				}
 			}
 
+			// Prepend the import's host search path to the configured value. Skip an empty value
+			// because an empty path entry would search the working directory.
+			for (auto &KeyValue : CmakeEnvironmentWithPaths.f_Object())
+			{
+				if (KeyValue.f_Value().f_String().f_IsEmpty())
+					continue;
+
+				auto &Value = LaunchParams.m_Environment[KeyValue.f_Name()];
+#ifdef DPlatformFamily_Windows
+				Value = Value.f_IsEmpty() ? KeyValue.f_Value().f_String() : KeyValue.f_Value().f_String() + ";" + Value;
+#else
+				Value = Value.f_IsEmpty() ? KeyValue.f_Value().f_String() : KeyValue.f_Value().f_String() + ":" + Value;
+#endif
+			}
 			// CMake uses PWD to preserve the spelling of its working directory through symlinks.
 			// Set it after the import environment so generated paths match CMAKE_MALTERLIB_TEMPDIR
 			// and the cache's path mappings.
