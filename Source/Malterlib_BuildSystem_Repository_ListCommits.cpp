@@ -99,12 +99,20 @@ namespace NMib::NBuildSystem
 								continue;
 							}
 
-							CStr SubmittedContent;
-							if (!Client.f_NoThrow().f_GetTextFileContents("{}@{}"_f << DepotPaths[iConfigFile] << HighestCL, SubmittedContent))
+							// Skip the comparison for a missing revision. Other read failures propagate.
+							auto SubmittedContent = Client.f_GetTextFileContentsIfExists("{}@{}"_f << DepotPaths[iConfigFile] << HighestCL);
+							if (!SubmittedContent)
 								continue;
 
+							// A missing workspace copy of a submitted file counts as a change, including a pending delete.
+							if (!CFile::fs_FileExists(_ConfigFilePaths[iConfigFile]))
+							{
+								bWorkspaceHasChanges = true;
+								break;
+							}
+
 							CStr WorkspaceContent = CFile::fs_ReadStringFromFile(_ConfigFilePaths[iConfigFile]);
-							if (WorkspaceContent != SubmittedContent)
+							if (!fg_PerforceConfigContentEquals(WorkspaceContent, *SubmittedContent))
 							{
 								bWorkspaceHasChanges = true;
 								break;
@@ -122,29 +130,23 @@ namespace NMib::NBuildSystem
 			;
 		}
 
-		// Collect Perforce changelists into AllChangelists, deduplicating by CL ID.
-		// Check for workspace files that differ from head but aren't opened in any changelist.
-		bool fg_PerforceHasUnreconciledChanges(CPerforceClientThrow &_Client, NPerforce::CPerforceRootSpelling const &_Spelling, TCVector<CStr> const &_ConfigFilePaths)
+		// The submitted depot paths and active-workspace open flags both align with _ConfigFilePaths.
+		bool fg_PerforceHasUnreconciledChanges(CPerforceClientThrow &_Client, TCVector<CStr> const &_ConfigFilePaths, TCVector<CStr> const &_DepotPaths, TCVector<bool> const &_Opened)
 		{
-			for (auto &ConfigFile : _ConfigFilePaths)
+			for (umint iConfigFile = 0; iConfigFile < _ConfigFilePaths.f_GetLen(); ++iConfigFile)
 			{
-				CStr DepotPath;
-				bool bHasMapping = _Client.f_NoThrow().f_GetDepotPath(_Spelling.f_ServerFileName(ConfigFile), DepotPath);
+				CStr const &ConfigFile = _ConfigFilePaths[iConfigFile];
 
 				// Files already opened in any pending CL surface through the
 				// CL-based log collection above, so they're not "unreconciled".
-				if (bHasMapping)
-				{
-					TCVector<CStr> Opened;
-					_Client.f_NoThrow().f_GetOpened(DepotPath, CStr(), Opened);
-					if (!Opened.f_IsEmpty())
-						continue;
-				}
+				if (_Opened[iConfigFile])
+					continue;
 
-				CStr HeadContent;
-				bool bHasHeadRevision = bHasMapping && _Client.f_NoThrow().f_GetTextFileContents(DepotPath, HeadContent);
+				NStorage::TCOptional<CStr> HeadContent;
+				if (_DepotPaths[iConfigFile])
+					HeadContent = _Client.f_GetTextFileContentsIfExists(_DepotPaths[iConfigFile]);
 
-				if (!bHasHeadRevision)
+				if (!HeadContent)
 				{
 					// No submitted revision (and not currently opened): a
 					// brand-new config file that exists locally is an
@@ -154,8 +156,12 @@ namespace NMib::NBuildSystem
 					continue;
 				}
 
+				// A missing workspace copy of an unopened submitted file is an unreconciled change.
+				if (!CFile::fs_FileExists(ConfigFile))
+					return true;
+
 				CStr WorkspaceContent = CFile::fs_ReadStringFromFile(ConfigFile);
-				if (WorkspaceContent != HeadContent)
+				if (!fg_PerforceConfigContentEquals(WorkspaceContent, *HeadContent))
 					return true;
 			}
 			return false;
@@ -172,7 +178,8 @@ namespace NMib::NBuildSystem
 					{
 						CPerforceClientThrow Client(_Connection);
 						NPerforce::CPerforceRootSpelling Spelling;
-						fg_PerforceConnectAndResolveDepotPaths(_ConfigFilePaths, Client, &Spelling);
+						auto DepotPaths = fg_PerforceConnectAndResolveDepotPaths(_ConfigFilePaths, Client, &Spelling);
+						CStr ActiveClient = Client.f_GetActiveClient(); // Without a client filter, p4 changes includes other workspaces.
 
 						uint32 FromChangelist = _FromCL.f_ToInt(uint32(0));
 						bool bToIsWorkspace = _ToCL.f_IsEmpty();
@@ -180,29 +187,34 @@ namespace NMib::NBuildSystem
 
 						TCSet<uint32> SeenCLs;
 						TCVector<CPerforceClient::CChangeList> AllChangelists;
-						for (auto &ConfigFile : _ConfigFilePaths)
+						TCVector<bool> OpenedConfigFiles;
+						for (umint iConfigFile = 0; iConfigFile < _ConfigFilePaths.f_GetLen(); ++iConfigFile)
+							OpenedConfigFiles.f_Insert(false);
+						for (umint iConfigFile = 0; iConfigFile < _ConfigFilePaths.f_GetLen(); ++iConfigFile)
 						{
-							CStr FileSpec = Spelling.f_ServerFileName(ConfigFile);
-							CStr DepotPath;
-							if (!Client.f_NoThrow().f_GetDepotPath(FileSpec, DepotPath))
+							// Skip files absent from both the depot and the workspace.
+							if (DepotPaths[iConfigFile].f_IsEmpty() && !CFile::fs_FileExists(_ConfigFilePaths[iConfigFile]))
 								continue;
 
-							// Submitted changelists in range
-							TCVector<CPerforceClient::CChangeList> Changelists;
-							Client.f_NoThrow().f_GetChangelists("{}@{},{}"_f << DepotPath << (FromChangelist + 1) << ToSpec, Changelists, false);
+							CStr FileSpec = Spelling.f_ServerFileName(_ConfigFilePaths[iConfigFile]);
 
-							for (auto &Changelist : Changelists)
+							// Use the submitted depot path for history. Let query errors propagate.
+							if (CStr const &DepotPath = DepotPaths[iConfigFile])
 							{
-								if (SeenCLs(Changelist.m_ChangeID).f_WasCreated())
-									AllChangelists.f_Insert(Changelist);
+								auto Changelists = Client.f_GetChangelists("{}@{},{}"_f << DepotPath << (FromChangelist + 1) << ToSpec, false);
+
+								for (auto &Changelist : Changelists)
+								{
+									if (SeenCLs(Changelist.m_ChangeID).f_WasCreated())
+										AllChangelists.f_Insert(Changelist);
+								}
 							}
 
 							if (!bToIsWorkspace)
 								continue;
 
 							// Pending changelists with this file open in this workspace
-							TCVector<CPerforceClient::CChangeList> PendingCLs;
-							Client.f_NoThrow().f_GetChangelists(FileSpec, PendingCLs, false, CStr(), "pending");
+							auto PendingCLs = Client.f_GetChangelists(FileSpec, false, ActiveClient, "pending");
 
 							for (auto &Changelist : PendingCLs)
 							{
@@ -210,9 +222,22 @@ namespace NMib::NBuildSystem
 									AllChangelists.f_Insert(Changelist);
 							}
 
-							// Default changelist (CL 0) is not returned by p4 changes
-							TCVector<CStr> Opened;
-							if (Client.f_NoThrow().f_GetOpened(FileSpec, CStr(), Opened) && !Opened.f_IsEmpty())
+							// p4 changes omits the default changelist. Use the active workspace's open record, even
+							// if a numbered changelist holds a shelved copy.
+							TCVector<CPerforceClient::COpenedFile> Opened;
+							if (!Client.f_NoThrow().f_GetOpenedFiles(FileSpec, CStr(), Opened))
+								DMibError("Failed to ask Perforce whether '{}' is opened: {}"_f << _ConfigFilePaths[iConfigFile] << Client.f_NoThrow().f_GetLastError());
+
+							OpenedConfigFiles[iConfigFile] = !Opened.f_IsEmpty();
+							bool bInDefault = Opened.f_Some
+								(
+									[](CPerforceClient::COpenedFile const &_File)
+									{
+										return _File.m_Change == "default";
+									}
+								)
+							;
+							if (bInDefault)
 							{
 								if (SeenCLs(0u).f_WasCreated())
 								{
@@ -220,7 +245,7 @@ namespace NMib::NBuildSystem
 									DefaultCL.m_ChangeID = 0;
 									DefaultCL.m_Status = "pending";
 									DefaultCL.m_Description = "Default changelist";
-									Client.f_NoThrow().f_GetUserName(DefaultCL.m_User);
+									DefaultCL.m_User = Client.f_GetActiveUser();
 									AllChangelists.f_Insert(DefaultCL);
 								}
 							}
@@ -248,7 +273,7 @@ namespace NMib::NBuildSystem
 							Entries.f_Insert(fg_Move(Entry));
 						}
 
-						if (bToIsWorkspace && fg_PerforceHasUnreconciledChanges(Client, Spelling, _ConfigFilePaths))
+						if (bToIsWorkspace && fg_PerforceHasUnreconciledChanges(Client, _ConfigFilePaths, DepotPaths, OpenedConfigFiles))
 						{
 							CLogEntryFull Entry;
 							Entry.m_Commit = "unreconciled";
