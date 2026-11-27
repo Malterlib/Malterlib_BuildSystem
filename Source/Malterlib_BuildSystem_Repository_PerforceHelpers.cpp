@@ -63,33 +63,37 @@ namespace NMib::NBuildSystem::NRepository
 		return fg_ReadPerforceRootConnection(_BuildSystem.f_GetBaseDir(), _BuildSystem.f_GetGenerationEnvironment(), _BuildSystem.f_GetPerforceRegistry());
 	}
 
+	// Use the client spec's spelling of the Perforce root, which can differ through a symlink.
+	NPerforce::CPerforceRootSpelling fg_PerforceRootSpelling(CPerforceClientThrow &_Client)
+	{
+		return NPerforce::CPerforceRootSpelling::fs_Find(_Client.f_GetConnectionInfo().m_WorkingDirectory, _Client.f_GetClientRoot());
+	}
+
+	// Perforce text files use the workspace's LineEnd. Compare content after normalizing it to LF.
+	bool fg_PerforceConfigContentEquals(CStr const &_WorkspaceContent, CStr const &_SubmittedContent)
+	{
+		return fg_NormalizeLineEndings(_WorkspaceContent) == fg_NormalizeLineEndings(_SubmittedContent);
+	}
+
 	// Log in on a blocking actor. The returned depot paths align with _ConfigFilePaths.
-	// An empty path means there is no submitted revision. Throws if the
-	// login fails.
-	TCVector<CStr> fg_PerforceConnectAndResolveDepotPaths(TCVector<CStr> const &_ConfigFilePaths, CPerforceClientThrow &_Client)
+	// An empty path means there is no submitted revision. Throws if the login or a lookup fails.
+	// If requested, return the workspace spelling for subsequent paths.
+	TCVector<CStr> fg_PerforceConnectAndResolveDepotPaths(TCVector<CStr> const &_ConfigFilePaths, CPerforceClientThrow &_Client, NPerforce::CPerforceRootSpelling *o_pSpelling)
 	{
 		_Client.f_Login(CStr(), _Client.f_GetConnectionInfo().m_WorkingDirectory);
+		auto Spelling = fg_PerforceRootSpelling(_Client);
+		if (o_pSpelling)
+			*o_pSpelling = Spelling;
 
 		TCVector<CStr> DepotPaths;
 		DepotPaths.f_SetLen(_ConfigFilePaths.f_GetLen());
 		for (umint iConfigFile = 0; iConfigFile < _ConfigFilePaths.f_GetLen(); ++iConfigFile)
 		{
-			// `p4 where` (used by f_GetDepotPath) just maps a client-view
-			// path to its depot spelling; it succeeds for any path that
-			// falls inside the client's view whether or not the file has
-			// actually been `p4 add`ed. Callers use an empty depot path as
-			// "this file is not yet submitted in Perforce", so we gate on
-			// f_FileExistsInDepot (via `p4 fstat`) — which is true only
-			// for files with a committed head revision. Files that are
-			// only opened for pending add get an empty depot path here
-			// and flow through the "new file" path on the caller side;
-			// feeding them to `p4 filelog` / f_GetFileRevisions would
-			// otherwise error because they have no submitted history.
-			// A stray `p4 add` on such files during a rerun is a silent
-			// no-op (Perforce refuses to re-add an already-opened file).
-			CStr DepotPath;
-			if (_Client.f_NoThrow().f_GetDepotPath(_ConfigFilePaths[iConfigFile], DepotPath) && _Client.f_NoThrow().f_FileExistsInDepot(_ConfigFilePaths[iConfigFile]))
-				DepotPaths[iConfigFile] = fg_Move(DepotPath);
+			// Take the depot path from the same fstat record as the submitted head revision.
+			// Files with a pending add have no submitted history, so callers treat them as new.
+			auto Stats = _Client.f_DepotFileStats(Spelling.f_ServerFileName(_ConfigFilePaths[iConfigFile]));
+			if (Stats.m_HeadRev != 0)
+				DepotPaths[iConfigFile] = Stats.m_DepotFile;
 		}
 
 		return DepotPaths;
@@ -140,28 +144,41 @@ namespace NMib::NBuildSystem::NRepository
 			(
 				g_Dispatch(BlockingActorCheckout) / [_ConfigFile, _StartCL, _EndCL, _Connection]() -> TCTuple<CStr, CStr>
 				{
+					// A missing workspace file or revision is an absent snapshot. Other read failures propagate.
+					auto fReadWorkspace = [&]() -> CStr
+						{
+							if (!CFile::fs_FileExists(_ConfigFile))
+								return {};
+
+							return CFile::fs_ReadStringFromFile(_ConfigFile);
+						}
+					;
+
 					CStr StartContent;
 					CStr EndContent;
 
 					if (_StartCL.f_IsEmpty())
-						StartContent = CFile::fs_ReadStringFromFile(_ConfigFile);
+						StartContent = fReadWorkspace();
 					else
 					{
+						// An empty depot path means the config file has no submitted history.
 						CPerforceClientThrow Client(_Connection);
-						Client.f_Login(CStr(), _Connection.m_WorkingDirectory);
+						if (CStr DepotPath = fg_PerforceConnectAndResolveDepotPaths({_ConfigFile}, Client)[0])
+						{
+							// A missing revision has no content. Other read failures propagate.
+							if (auto Content = Client.f_GetTextFileContentsIfExists("{}@{}"_f << DepotPath << _StartCL))
+								StartContent = fg_Move(*Content);
 
-						CStr DepotPath;
-						if (!Client.f_NoThrow().f_GetDepotPath(_ConfigFile, DepotPath))
-							DMibError("Failed to get depot path for: {}"_f << _ConfigFile);
-
-						Client.f_NoThrow().f_GetTextFileContents("{}@{}"_f << DepotPath << _StartCL, StartContent);
-
-						if (!_EndCL.f_IsEmpty())
-							Client.f_NoThrow().f_GetTextFileContents("{}@{}"_f << DepotPath << _EndCL, EndContent);
+							if (!_EndCL.f_IsEmpty())
+							{
+								if (auto Content = Client.f_GetTextFileContentsIfExists("{}@{}"_f << DepotPath << _EndCL))
+									EndContent = fg_Move(*Content);
+							}
+						}
 					}
 
 					if (_EndCL.f_IsEmpty())
-						EndContent = CFile::fs_ReadStringFromFile(_ConfigFile);
+						EndContent = fReadWorkspace();
 
 					return {StartContent, EndContent};
 				}
