@@ -707,8 +707,8 @@ namespace NMib::NBuildSystem
 			fg_GetLogEntriesFull(Launches, *pRepository, *pEndCommit, *pStartCommit) > ReverseCommitsResults[Location];
 		}
 
-		auto LogEntriesPerRepo = co_await fg_AllDone(CommitsResults);
-		auto ReverseLogEntriesPerRepo = co_await fg_AllDone(ReverseCommitsResults);
+		// Let both queries finish before reporting an error. Pending queries still hold the Git launches.
+		auto [LogEntriesPerRepo, ReverseLogEntriesPerRepo] = co_await (fg_AllDone(CommitsResults) + fg_AllDone(ReverseCommitsResults));
 
 		struct CWildcardColumn
 		{
