@@ -325,6 +325,48 @@ namespace
 			DMibExpect(fGroupFiles(" Leading/Trailing "), ==, TCVector<CStr>{SourceDirectory / "Sources/ Leading/Trailing /Deep.cpp"});
 #endif
 		};
+		// Both executables inherit same-named groups from different libraries.
+		DMibTestSuite("IndirectDependencyGroups")
+		{
+			fg_TestAddCleanupPath(CFile::fs_GetProgramDirectory() / "BuildSystemTests/IndirectDependencyGroups");
+			fg_TestAddCleanupPath(CFile::fs_GetProgramDirectory() / "BuildSystemTestsOutput/IndirectDependencyGroups");
+
+			auto BuildSystemData = fp_Generate("IndirectDependencyGroups", {});
+			auto &Targets = BuildSystemData["Workspaces"]["TestWorkspace"]["Targets"];
+
+			TCVector<CStr> ExpectedDependencies = {"Lib_Base", "Lib_Init", "Lib_Leaf1", "Lib_Leaf2", "Lib_Shared", "Lib_Sub1", "Lib_Sub2"};
+			for (CStr TargetName : {"Exe_Client", "Exe_Server"})
+			{
+				DMibTestPath(TargetName);
+
+				TCVector<CStr> Dependencies;
+				if (auto *pDependencies = Targets[TargetName].f_GetMember("Dependencies"))
+				{
+					for (auto &Dependency : pDependencies->f_Object())
+						Dependencies.f_Insert(Dependency.f_Name());
+				}
+
+				DMibExpect(Dependencies, ==, ExpectedDependencies);
+			}
+		};
+		// The injected file must survive rebuilding the dependency groups.
+		DMibTestSuite("InjectedDependencyGroups")
+		{
+			fg_TestAddCleanupPath(CFile::fs_GetProgramDirectory() / "BuildSystemTests/InjectedDependencyGroups");
+			fg_TestAddCleanupPath(CFile::fs_GetProgramDirectory() / "BuildSystemTestsOutput/InjectedDependencyGroups");
+
+			auto BuildSystemData = fp_Generate("InjectedDependencyGroups", {});
+			auto &Target = BuildSystemData["Workspaces"]["TestWorkspace"]["Targets"]["Exe_App"];
+
+			TCVector<CStr> Files;
+			if (auto *pFiles = Target["Files"].f_GetMember("Support/Startup"))
+			{
+				for (auto &File : pFiles->f_Object())
+					Files.f_Insert(CFile::fs_GetFile(File.f_Name()));
+			}
+
+			DMibExpect(Files, ==, TCVector<CStr>{"Startup.cpp"});
+		};
 		DMibTestSuite("Ternary")
 		{
 			auto TestGenerate = fp_TestGenerate("Ternary");

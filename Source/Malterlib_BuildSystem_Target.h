@@ -85,7 +85,8 @@ namespace NMib::NBuildSystem
 		CDependenciesBackup m_DependenciesBackup;
 
 		NContainer::TCSet<NStr::CStr> m_AlreadyAddedGroups;
-		NEncoding::CEJsonSorted m_MergedDependencies; // Merged dependency values from the previous evaluation.
+		NEncoding::CEJsonSorted m_MergedDependencies;                                    // Merged dependency values from the previous evaluation.
+		NContainer::TCVector<NContainer::TCVector<CEntityKey>> m_CopiedDependencyGroups; // Key paths from the inner target entity, including distinguisher groups.
 
 		bool m_bIsExpanded = false;
 		bool m_bObjectLibrary = false;

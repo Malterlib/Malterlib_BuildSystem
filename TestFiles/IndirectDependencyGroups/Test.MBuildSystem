@@ -1,0 +1,142 @@
+*Configuration
+{
+	Debug "Debug Config"
+}
+
+*Platform
+{
+	TestPlatform "Test platform"
+}
+
+*Architecture
+{
+	TestArch "Test architecture"
+}
+
+// Copies of "Indirect Dependencies" from different libraries collide in each executable and need distinguisher groups.
+%Target "Lib_Leaf1"
+{
+	Target
+	{
+		Name "Lib_Leaf1"
+	}
+}
+
+%Target "Lib_Leaf2"
+{
+	Target
+	{
+		Name "Lib_Leaf2"
+	}
+}
+
+%Target "Lib_Init"
+{
+	Target
+	{
+		Name "Lib_Init"
+	}
+}
+
+%Target "Lib_Sub1"
+{
+	Target
+	{
+		Name "Lib_Sub1"
+		FollowIndirectDependencies true
+	}
+
+	%Group "Indirect Dependencies"
+	{
+		Dependency.Indirect true
+
+		%Dependency "Lib_Leaf1"
+	}
+}
+
+%Target "Lib_Sub2"
+{
+	Target
+	{
+		Name "Lib_Sub2"
+		FollowIndirectDependencies true
+	}
+
+	%Group "Indirect Dependencies"
+	{
+		Dependency.Indirect true
+
+		%Dependency "Lib_Leaf2"
+	}
+}
+
+%Target "Lib_Base"
+{
+	Target
+	{
+		Name "Lib_Base"
+		FollowIndirectDependencies true
+	}
+
+	%Group "Indirect Dependencies"
+	{
+		Dependency.Indirect true
+
+		%Dependency "Lib_Sub1"
+		%Dependency "Lib_Sub2"
+	}
+
+	%Group "~Automatic/Base Indirect Dependencies"
+	{
+		Dependency.Indirect true
+
+		%Dependency "Lib_Init"
+	}
+}
+
+%Target "Lib_Shared"
+{
+	Target
+	{
+		Name "Lib_Shared"
+		FollowIndirectDependencies true
+	}
+
+	%Group "Dependencies"
+	{
+		Dependency.Indirect true
+
+		%Dependency "Lib_Base"
+	}
+}
+
+%Target "Exe_Server"
+{
+	Target
+	{
+		Name "Exe_Server"
+	}
+
+	%Dependency "Lib_Shared"
+}
+
+%Target "Exe_Client"
+{
+	Target
+	{
+		Name "Exe_Client"
+	}
+
+	%Dependency "Lib_Shared"
+}
+
+%Workspace "TestWorkspace"
+{
+	Workspace
+	{
+		Name "TestWorkspace"
+	}
+
+	%Target "Exe_Server"
+	%Target "Exe_Client"
+}

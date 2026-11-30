@@ -1,0 +1,65 @@
+*Configuration
+{
+	Debug "Debug Config"
+}
+
+*Platform
+{
+	TestPlatform "Test platform"
+}
+
+*Architecture
+{
+	TestArch "Test architecture"
+}
+
+// Lib_Leaf injects Support/Startup into the Support group that Exe_App inherits from Lib_Base.
+%Group "Support/Startup"
+{
+	%File "Startup.cpp"
+}
+
+%Target "Lib_Leaf"
+{
+	Target
+	{
+		Name "Lib_Leaf"
+		DependencyInjectionGroups ["Support/Startup"]
+	}
+}
+
+%Target "Lib_Base"
+{
+	Target
+	{
+		Name "Lib_Base"
+		FollowIndirectDependencies true
+	}
+
+	%Group "Support"
+	{
+		Dependency.Indirect true
+
+		%Dependency "Lib_Leaf"
+	}
+}
+
+%Target "Exe_App"
+{
+	Target
+	{
+		Name "Exe_App"
+	}
+
+	%Dependency "Lib_Base"
+}
+
+%Workspace "TestWorkspace"
+{
+	Workspace
+	{
+		Name "TestWorkspace"
+	}
+
+	%Target "Exe_App"
+}

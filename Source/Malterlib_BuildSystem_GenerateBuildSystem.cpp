@@ -7,6 +7,8 @@ namespace NMib::NBuildSystem
 {
 	namespace
 	{
+		constexpr umint gc_MaxDependencyPasses = 100;
+
 		// Compile and Link order the named build step. Runtime orders only post-build validation.
 		// None has no ordering requirement.
 		auto fg_DependencyStageRestriction(CStr const &_Stage) -> umint
@@ -194,10 +196,13 @@ namespace NMib::NBuildSystem
 
 		// First add properties
 		bool bDependencyAdded = true;
+		umint nPasses = 0;
 		while (bDependencyAdded)
 		{
 			bDependencyAdded = false;
 			f_CheckCancelledException();
+
+			TCSet<CStr> ChangedTargets;
 
 			// Dependency discovery order determines the order of injected settings.
 			// Sort by name so target addresses cannot change that order between generations.
@@ -391,6 +396,51 @@ namespace NMib::NBuildSystem
 							_pTarget->m_DependenciesMap.f_Clear();
 
 							f_ExpandTargetDependencies(Workspace, Evaluated, *_pTarget->m_pOuterEntity, _pTarget->m_DependenciesBackup);
+
+							// Dependency expansion leaves copied groups behind. Empty copies can force dependencies onto different paths on the next pass.
+							// Visit children first so their parents can be removed once empty.
+							_pTarget->m_CopiedDependencyGroups.f_Sort
+								(
+									[](TCVector<CEntityKey> const &_Left, TCVector<CEntityKey> const &_Right)
+									{
+										return _Right.f_GetLen() <=> _Left.f_GetLen();
+									}
+								)
+							;
+							// Keep the parents of extra and injected groups, including merge destinations. Each group is applied only once.
+							TCSet<CStr> ExtraGroupParents;
+							for (auto &ExtraGroup : _pTarget->m_AlreadyAddedGroups)
+							{
+								CStr Remaining = ExtraGroup;
+								CStr ParentPath;
+								while (Remaining.f_FindChar('/') >= 0)
+								{
+									CStr Parent = fg_GetStrSep(Remaining, "/");
+									if (Parent.f_StartsWith("{"))
+										continue;
+
+									fg_AddStrSep(ParentPath, Parent, "\n");
+									ExtraGroupParents[ParentPath];
+								}
+							}
+
+							for (auto &KeyPath : _pTarget->m_CopiedDependencyGroups)
+							{
+								CEntity *pGroup = _pTarget->m_pInnerEntity.f_Get();
+								CStr GroupPath;
+								for (auto &Key : KeyPath)
+								{
+									pGroup = pGroup->m_ChildEntitiesMap.f_FindEqual(Key);
+									if (!pGroup)
+										break;
+
+									fg_AddStrSep(GroupPath, Key.m_Name.f_IsConstantString() ? Key.m_Name.f_ConstantString() : CStr(), "\n");
+								}
+
+								if (pGroup && !KeyPath.f_IsEmpty() && pGroup->m_ChildEntitiesMap.f_IsEmpty() && !ExtraGroupParents.f_FindEqual(GroupPath))
+									pGroup->m_pParent->m_ChildEntitiesMap.f_Remove(pGroup);
+							}
+							_pTarget->m_CopiedDependencyGroups.f_Clear();
 
 							_pTarget->m_bIsExpanded = true;
 
@@ -654,6 +704,18 @@ namespace NMib::NBuildSystem
 													}
 													continue;
 												}
+
+												for (auto *pCreated : ToDelete)
+												{
+													if (pCreated->f_GetKey().m_Type == EEntityType_Dependency)
+														continue;
+
+													TCVector<CEntityKey> KeyPath;
+													for (auto *pPathEntity = pCreated; pPathEntity != _pTarget->m_pInnerEntity.f_Get(); pPathEntity = pPathEntity->m_pParent)
+														KeyPath.f_Insert(pPathEntity->f_GetKey());
+
+													_pTarget->m_CopiedDependencyGroups.f_Insert(KeyPath.f_Reverse());
+												}
 											}
 											else
 											{
@@ -892,6 +954,7 @@ namespace NMib::NBuildSystem
 
 							if (bChanged)
 							{
+								ChangedTargets[_pTarget->f_GetName()];
 								f_EvaluateTarget(Evaluated, WorkspaceTargets, *_pTarget->m_pOuterEntity.f_Get(), _pTarget->m_AlreadyAddedGroups);
 								bDependencyAdded = true;
 							}
@@ -908,6 +971,20 @@ namespace NMib::NBuildSystem
 					AllTargetsArray.f_Insert(Target);
 
 				f_AddExternalProperty(*Workspace.m_pEntity, gc_ConstKey_Workspace_AllTargets, fg_Move(AllTargetsArray));
+			}
+
+			if (++nPasses >= gc_MaxDependencyPasses && bDependencyAdded)
+			{
+				CStr Targets;
+				for (auto &Target : ChangedTargets)
+					fg_AddStrSep(Targets, Target, ", ");
+
+				fs_ThrowError
+					(
+						Workspace.m_pEntity->f_Data().m_Position
+						, "The dependencies of these targets in workspace '{}' still changed after {} passes: {}"_f << Workspace.m_EntityName << nPasses << Targets
+					)
+				;
 			}
 		}
 
