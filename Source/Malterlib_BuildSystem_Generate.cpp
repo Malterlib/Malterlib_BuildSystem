@@ -137,7 +137,7 @@ namespace NMib::NBuildSystem
 		_GenerateState.m_FileLocation = CFile::fs_GetExpandedPath(GenerateSettings.m_SourceFile);
 
 		if (GenerateSettings.m_OutputDir.f_IsEmpty())
-			_GenerateState.m_OutputDir = "{}/BuildSystem/Default"_f << CFile::fs_GetPath(_GenerateState.m_FileLocation);
+			_GenerateState.m_OutputDir = "{}/BuildSystem/Default"_f << GenerateSettings.f_BaseDirectory();
 		else
 			_GenerateState.m_OutputDir = CFile::fs_GetExpandedPath(GenerateSettings.m_OutputDir);
 
@@ -335,7 +335,7 @@ namespace NMib::NBuildSystem
 		mp_UserSettingsFileLocal = UserSettingsFileNameLocal;
 		mp_UserSettingsFileGlobal = UserSettingsFileNameGlobal;
 		mp_FileLocation = CFile::fs_GetExpandedPath(GenerateSettings.m_SourceFile);
-		mp_BaseDir = CFile::fs_GetPath(mp_FileLocation.f_String());
+		mp_BaseDir = GenerateSettings.f_BaseDirectory();
 		mp_FileLocationFile = CFile::fs_GetFile(mp_FileLocation.f_String());
 
 		CStr ProgramDirectory = fg_RebaseProgramDirectory(CFile::fs_GetProgramDirectory(), mp_BaseDir.f_String());

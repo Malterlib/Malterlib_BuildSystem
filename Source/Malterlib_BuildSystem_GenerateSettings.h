@@ -46,8 +46,10 @@ namespace NMib::NBuildSystem
 	struct CGenerateSettings
 	{
 		bool operator == (CGenerateSettings const &_Right) const noexcept;
+		NStr::CStr f_BaseDirectory() const;
 
 		NStr::CStr m_SourceFile;
+		NStr::CStr m_BaseDirectory; // Leave empty to use the directory containing m_SourceFile.
 		NStr::CStr m_OutputDir;
 		NStr::CStr m_Generator;
 		NStr::CStr m_Workspace;

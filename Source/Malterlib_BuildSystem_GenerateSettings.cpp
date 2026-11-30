@@ -3,12 +3,15 @@
 
 #include "Malterlib_BuildSystem_GenerateSettings.h"
 #include <Mib/Encoding/EJson>
+#include <Mib/File/File>
 
 namespace NMib::NBuildSystem
 {
 	bool CGenerateSettings::operator == (CGenerateSettings const &_Right) const noexcept
 	{
 		if (m_SourceFile != _Right.m_SourceFile)
+			return false;
+		if (m_BaseDirectory != _Right.m_BaseDirectory)
 			return false;
 		if (m_OutputDir != _Right.m_OutputDir)
 			return false;
@@ -21,6 +24,15 @@ namespace NMib::NBuildSystem
 		if (m_GenerationFlags != _Right.m_GenerationFlags)
 			return false;
 		return true;
+	}
+
+	// Build files use this directory as Builtin.BasePathAbsolute to locate sources. The default output directory is relative to it.
+	NStr::CStr CGenerateSettings::f_BaseDirectory() const
+	{
+		if (!m_BaseDirectory.f_IsEmpty())
+			return NFile::CFile::fs_GetExpandedPath(m_BaseDirectory);
+
+		return NFile::CFile::fs_GetPath(NFile::CFile::fs_GetExpandedPath(m_SourceFile));
 	}
 
 	void CGenerateOptions::f_ParseReconcileActions(NEncoding::CEJsonSorted const &_Params)
