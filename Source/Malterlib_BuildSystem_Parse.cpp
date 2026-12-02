@@ -320,7 +320,7 @@ namespace NMib::NBuildSystem
 			}
 		}
 
-		for (auto *pParent = _DestinationEntity.m_pParent; pParent; pParent = pParent->m_pParent)
+		for (auto *pParent = _DestinationEntity.m_pParent.f_Get(); pParent; pParent = pParent->m_pParent)
 		{
 			if (auto pExistingType = pParent->f_Data().m_UserTypes.f_FindEqual(_TypeName))
 			{
@@ -359,7 +359,7 @@ namespace NMib::NBuildSystem
 		{
 			if (auto *pDefinition = _pBuildSystem->mp_BuiltinVariablesDefinitions.f_FindEqual(_VariableName))
 			{
-				if (_DestinationEntity.m_pParent == &_pBuildSystem->mp_Data.m_RootEntity)
+				if (_DestinationEntity.m_pParent.f_Get() == &_pBuildSystem->mp_Data.m_RootEntity)
 				{
 					if (_Type != pDefinition->m_Type)
 						fsp_ThrowError(_Position, "You cannot redefine bultin variable '{}' with a different type"_f << _VariableName);
@@ -400,7 +400,7 @@ namespace NMib::NBuildSystem
 			}
 		}
 
-		for (auto *pParent = _DestinationEntity.m_pParent; pParent; pParent = pParent->m_pParent)
+		for (auto *pParent = _DestinationEntity.m_pParent.f_Get(); pParent; pParent = pParent->m_pParent)
 		{
 			if (auto pExistingType = pParent->f_Data().m_VariableDefinitions.f_FindEqual(_VariableName))
 			{

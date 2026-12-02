@@ -4,6 +4,7 @@
 #pragma once
 
 #include <Mib/Core/Core>
+#include <Mib/Storage/BitStorePointer>
 
 #include "Malterlib_BuildSystem_Syntax.h"
 
@@ -124,6 +125,8 @@ namespace NMib::NBuildSystem
 		bool f_HasFullEval(EPropertyType _PropertyType) const;
 		bool f_HasParent(CEntity const *_pEntity) const;
 		bool f_HasOnlyGroups() const;
+		inline_always bool f_IsRemovedAfterExpansion() const;
+		inline_always void f_SetRemoveAfterExpansion();
 
 		CEntityData const &f_Data() const;
 		CEntityData &f_DataWritable();
@@ -142,7 +145,7 @@ namespace NMib::NBuildSystem
 		DMibListLinkDS_Link(CEntity, m_Link);
 		NContainer::TCMap<CEntityKey, CEntity> m_ChildEntitiesMap;
 		DMibListLinkDS_List(CEntity, m_Link) m_ChildEntitiesOrdered;
-		CEntity *m_pParent;
+		NStorage::TCBitStorePointer<CEntity, 1> m_pParent; // The bit marks removal after target expansion and is clear on copies.
 
 		CEvaluatedProperties m_EvaluatedProperties;
 

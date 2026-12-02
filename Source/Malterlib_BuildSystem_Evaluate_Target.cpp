@@ -120,7 +120,7 @@ namespace NMib::NBuildSystem
 
 			// Add project as a sub entry
 			TCLinkedList<CEntity *> ChildEntities;
-			for (auto pSourceParent = Target.m_pParent; pSourceParent->f_GetKey().m_Type != EEntityType_Root; pSourceParent = pSourceParent->m_pParent)
+			for (auto pSourceParent = Target.m_pParent.f_Get(); pSourceParent->f_GetKey().m_Type != EEntityType_Root; pSourceParent = pSourceParent->m_pParent)
 				ChildEntities.f_InsertFirst(pSourceParent);
 
 			auto pParent = &_Entity;

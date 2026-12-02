@@ -834,7 +834,7 @@ fi
 									EntityKey.m_Name = {CEJsonSorted(Output)};
 
 									auto pEntity = File.m_EnabledConfigs.f_FindEqual(Configuration);
-									auto pParent = (*pEntity)->m_pParent;
+									auto pParent = (*pEntity)->m_pParent.f_Get();
 
 									auto Mapping = pParent->m_ChildEntitiesMap(EntityKey, pParent);
 

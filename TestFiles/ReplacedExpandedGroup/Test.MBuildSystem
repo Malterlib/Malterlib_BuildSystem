@@ -1,0 +1,58 @@
+
+*Configuration
+{
+	Debug "Debug Config"
+	Release "Release Config"
+}
+
+*Platform
+{
+	TestPlatform "Test platform"
+}
+
+*Architecture
+{
+	TestArch "Test architecture"
+}
+
+%Target ["TestTarget"]
+{
+	Target
+	{
+		Name "TestTarget"
+	}
+
+	%Group "Outer"
+	{
+		%Group ["Inner"]
+		{
+			%File ["TestFile1.cpp"]
+		}
+	}
+	%Group ["Outer"]
+	{
+		%File ["TestFile2.cpp"]
+	}
+
+	%Group ["Other"]
+	{
+		%Group ["Inner"]
+		{
+			%File ["TestFile3.cpp"]
+		}
+	}
+	%Group [`Oth@("er")`]
+	{
+		%File ["TestFile4.cpp"]
+	}
+}
+
+%Workspace ["TestWorkspace"]
+{
+	Workspace
+	{
+		Name "TestWorkspace"
+	}
+
+	%Target ["TestTarget"]
+}

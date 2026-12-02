@@ -174,6 +174,10 @@ namespace
 		{
 			fp_TestGenerate("Expand");
 		};
+		DMibTestSuite("ReplacedExpandedGroup")
+		{
+			fp_TestGenerate("ReplacedExpandedGroup");
+		};
 		DMibTestSuite("GenerateFile")
 		{
 			auto TestGenerate = fp_TestGenerate("GenerateFile");

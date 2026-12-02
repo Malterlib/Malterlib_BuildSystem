@@ -225,15 +225,6 @@ namespace NMib::NBuildSystem
 			CFilePosition m_Position;
 		};
 
-		struct CExpandEntityState
-		{
-			CExpandEntityState();
-			~CExpandEntityState();
-
-			NContainer::TCSet<CEntityMutablePointer> m_OldEntitiesToRemove;
-			bool m_bEnabled = false;
-		};
-
 		struct CFileWithDigest
 		{
 			NStr::CStr m_Contents;
@@ -327,11 +318,12 @@ namespace NMib::NBuildSystem
 		void f_ExpandGlobalTargetsAndWorkspaces(CBuildSystemData &_BuildSystemData) const;
 		void f_ExpandTargetDependenciesBackup(CBuildSystemData &_BuildSystemData, CEntity const &_Target, CDependenciesBackup &o_Backup) const;
 		void f_ExpandTargetDependencies(CWorkspaceInfo &_Workspace, CBuildSystemData &_BuildSystemData, CEntity const &_Target, CDependenciesBackup &o_Backup) const;
-		bool f_ExpandTargetGroups(CExpandEntityState &_ExpandState, CBuildSystemData &_BuildSystemData, CEntity const &_Target) const;
-		bool f_ExpandTargetFiles(CExpandEntityState &_ExpandState, CBuildSystemData &_BuildSystemData, CEntity const &_Target) const;
+		bool f_ExpandTargetGroups(CBuildSystemData &_BuildSystemData, CEntity const &_Target) const;
+		bool f_ExpandTargetFiles(CBuildSystemData &_BuildSystemData, CEntity const &_Target) const;
 		void f_ExpandWorkspaceTargets(CBuildSystemData &_BuildSystemData, CEntity const &_Target) const;
 		void f_ExpandWorkspaceEntities(CBuildSystemData &_BuildSystemData, CEntity const &_Target) const;
-		void f_PopulateTargetAllFiles(CExpandEntityState &_ExpandState, CEntity &o_Target) const;
+		void f_PopulateTargetAllFiles(CEntity &o_Target) const;
+		static void fs_RemoveExpandedEntities(CEntity &_Target);
 		bool f_WriteFile(NContainer::CByteVector const &_FileData, NStr::CStr const &_File, NFile::EFileAttrib _AddAttribs = NFile::EFileAttrib_None) const;
 		void f_SetFileChanged(NStr::CStr const &_File) const;
 		void f_SetFileWritten(NStr::CStr const &_File) const;

@@ -305,26 +305,29 @@ namespace NMib::NBuildSystem
 		}
 	}
 
-	CBuildSystem::CExpandEntityState::CExpandEntityState() = default;
-
-	CBuildSystem::CExpandEntityState::~CExpandEntityState()
+	// Expanding a group name can replace a group that contains entities marked for removal.
+	void CBuildSystem::fs_RemoveExpandedEntities(CEntity &_Target)
 	{
-		if (!m_bEnabled)
-			return;
-
-		m_OldEntitiesToRemove.f_ExtractAll
-			(
-				[&](auto &&_Handle)
+		TCVector<CEntity *> ToRemove;
+		auto fFind = [&](this auto &&_fThis, CEntity &_Entity) -> void
+			{
+				for (auto iChild = _Entity.m_ChildEntitiesOrdered.f_GetIterator(); iChild; ++iChild)
 				{
-					auto *pPtr = _Handle->f_Get();
-					_Handle->f_Clear();
-					pPtr->m_pParent->m_ChildEntitiesMap.f_Remove(pPtr);
+					auto &Child = *iChild;
+					if (Child.f_IsRemovedAfterExpansion())
+						ToRemove.f_Insert(&Child);
+					else
+						_fThis(Child);
 				}
-			)
+			}
 		;
+		fFind(_Target);
+
+		for (auto *pEntity : ToRemove)
+			pEntity->m_pParent->m_ChildEntitiesMap.f_Remove(pEntity);
 	}
 
-	void CBuildSystem::f_PopulateTargetAllFiles(CExpandEntityState &_ExpandState, CEntity &o_Target) const
+	void CBuildSystem::f_PopulateTargetAllFiles(CEntity &o_Target) const
 	{
 		TCMap<CStr, TCVector<CStr>> AllFiles;
 		TCVector<CStr> AllFilesCombined;
@@ -340,7 +343,7 @@ namespace NMib::NBuildSystem
 					case EEntityType_Import:
 					case EEntityType_Group:
 						{
-							if (!ChildEntity.f_GetKey().m_Name.f_IsConstantString() || _ExpandState.m_OldEntitiesToRemove.f_FindEqual(&ChildEntity))
+							if (!ChildEntity.f_GetKey().m_Name.f_IsConstantString() || ChildEntity.f_IsRemovedAfterExpansion())
 								continue;
 
 							_fThis(ChildEntity);
@@ -348,7 +351,7 @@ namespace NMib::NBuildSystem
 						break;
 					case EEntityType_File:
 						{
-							if (!ChildEntity.f_GetKey().m_Name.f_IsConstantString() || _ExpandState.m_OldEntitiesToRemove.f_FindEqual(&ChildEntity))
+							if (!ChildEntity.f_GetKey().m_Name.f_IsConstantString() || ChildEntity.f_IsRemovedAfterExpansion())
 								continue;
 
 							CStr CompileType = f_EvaluateEntityPropertyString(ChildEntity, gc_ConstKey_Compile_Type, CStr());
@@ -389,7 +392,7 @@ namespace NMib::NBuildSystem
 		}
 	}
 
-	bool CBuildSystem::f_ExpandTargetGroups(CExpandEntityState &_ExpandState, CBuildSystemData &_BuildSystemData, CEntity const &_Target) const
+	bool CBuildSystem::f_ExpandTargetGroups(CBuildSystemData &_BuildSystemData, CEntity const &_Target) const
 	{
 		DRequire(_Target.f_GetKey().m_Type == EEntityType_Target);
 		bool bChanged = false;
@@ -406,7 +409,7 @@ namespace NMib::NBuildSystem
 						auto pLastInserted = fp_ExpandEntity(Child, _Entity, nullptr, bChanged);
 						if (pLastInserted)
 						{
-							_ExpandState.m_OldEntitiesToRemove[&Child];
+							Child.f_SetRemoveAfterExpansion();
 
 							if (pLastInserted != &Child)
 							{
@@ -431,7 +434,7 @@ namespace NMib::NBuildSystem
 		return bChanged;
 	}
 
-	bool CBuildSystem::f_ExpandTargetFiles(CExpandEntityState &_ExpandState, CBuildSystemData &_BuildSystemData, CEntity const &_Target) const
+	bool CBuildSystem::f_ExpandTargetFiles(CBuildSystemData &_BuildSystemData, CEntity const &_Target) const
 	{
 		DRequire(_Target.f_GetKey().m_Type == EEntityType_Target);
 		bool bChanged = false;
@@ -458,7 +461,7 @@ namespace NMib::NBuildSystem
 					if (!pLastInserted)
 						continue;
 
-					_ExpandState.m_OldEntitiesToRemove[&Child];
+					Child.f_SetRemoveAfterExpansion();
 
 					if (pLastInserted != &Child)
 					{

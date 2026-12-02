@@ -20,9 +20,11 @@ namespace NMib::NBuildSystem
 		, m_Link(fg_Move(_Other.m_Link))
 		, m_ChildEntitiesMap(fg_Move(_Other.m_ChildEntitiesMap))
 		, m_ChildEntitiesOrdered(fg_Move(_Other.m_ChildEntitiesOrdered))
-		, m_pParent(fg_Exchange(_Other.m_pParent, nullptr))
+		, m_pParent(_Other.m_pParent, _Other.m_pParent.f_GetBits())
 		, m_EvaluatedProperties(fg_Move(_Other.m_EvaluatedProperties))
 	{
+		_Other.m_pParent = nullptr;
+
 #ifdef DMibBuildSystem_DebugReferences
 #	ifdef DMibBuildSystem_DebugReferencesAdvanced
 		{
@@ -217,7 +219,7 @@ namespace NMib::NBuildSystem
 			auto &Key = ThisData.m_VariableDefinitions.fs_GetKey(Definitions);
 			for (auto &Definition : Definitions)
 			{
-				for (auto *pParent = m_pParent; pParent; pParent = pParent->m_pParent)
+				for (auto *pParent = m_pParent.f_Get(); pParent; pParent = pParent->m_pParent)
 				{
 					if (auto pExistingType = pParent->f_Data().m_VariableDefinitions.f_FindEqual(Key))
 					{
@@ -251,7 +253,7 @@ namespace NMib::NBuildSystem
 
 			for (auto &UserType : UserTypes)
 			{
-				for (auto *pParent = m_pParent; pParent; pParent = pParent->m_pParent)
+				for (auto *pParent = m_pParent.f_Get(); pParent; pParent = pParent->m_pParent)
 				{
 					if (auto pExistingType = pParent->f_Data().m_UserTypes.f_FindEqual(Key))
 					{
@@ -632,7 +634,7 @@ namespace NMib::NBuildSystem
 		for (auto iChild = m_ChildEntitiesOrdered.f_GetIterator(); iChild; ++iChild)
 		{
 			auto pChild = iChild.f_GetCurrent();
-			if (pChild->m_pParent != this)
+			if (pChild->m_pParent.f_Get() != this)
 			{
 				DConOut("pChild->m_pParent != this" DNewLine, 0);
 				DMibPDebugBreak;

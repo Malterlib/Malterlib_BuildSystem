@@ -10,6 +10,16 @@ namespace NMib::NBuildSystem
 		fp_CheckParents();
 	}
 
+	bool CEntity::f_IsRemovedAfterExpansion() const
+	{
+		return m_pParent.f_GetBits() != 0;
+	}
+
+	void CEntity::f_SetRemoveAfterExpansion()
+	{
+		m_pParent.f_SetBits(1);
+	}
+
 	template <typename tf_CStr>
 	void CEntityKey::f_Format(tf_CStr &o_Str) const
 	{

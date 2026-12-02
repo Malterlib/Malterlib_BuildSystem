@@ -1,0 +1,77 @@
+{
+	"Workspaces": {
+		"TestWorkspace": {
+			"EnabledConfigs": {
+				"TestPlatform TestArch Debug": true,
+				"TestPlatform TestArch Release": true
+			},
+			"Groups": {},
+			"Name": "TestWorkspace",
+			"Position": {
+				"Character": 497,
+				"Column": 12,
+				"File": "/Deploy/Tests/BuildSystemTests/ReplacedExpandedGroup/Test.MBuildSystem",
+				"Line": 50
+			},
+			"Targets": {
+				"TestTarget": {
+					"EnabledConfigs": {
+						"TestPlatform TestArch Debug": true,
+						"TestPlatform TestArch Release": true
+					},
+					"Files": {
+						"Other": {
+							"/Deploy/Tests/BuildSystemTests/ReplacedExpandedGroup/TestFile4.cpp": {
+								"EnabledConfigs": {
+									"TestPlatform TestArch Debug": true,
+									"TestPlatform TestArch Release": true
+								},
+								"Position": {
+									"Character": 462,
+									"Column": 9,
+									"File": "/Deploy/Tests/BuildSystemTests/ReplacedExpandedGroup/Test.MBuildSystem",
+									"Line": 46
+								}
+							}
+						},
+						"Outer": {
+							"/Deploy/Tests/BuildSystemTests/ReplacedExpandedGroup/TestFile2.cpp": {
+								"EnabledConfigs": {
+									"TestPlatform TestArch Debug": true,
+									"TestPlatform TestArch Release": true
+								},
+								"Position": {
+									"Character": 328,
+									"Column": 9,
+									"File": "/Deploy/Tests/BuildSystemTests/ReplacedExpandedGroup/Test.MBuildSystem",
+									"Line": 34
+								}
+							}
+						}
+					},
+					"Groups": {
+						"Other": {
+							"Name": "Other"
+						},
+						"Outer": {
+							"Name": "Outer"
+						}
+					},
+					"InnerPosition": {
+						"Character": 171,
+						"Column": 9,
+						"File": "/Deploy/Tests/BuildSystemTests/ReplacedExpandedGroup/Test.MBuildSystem",
+						"Line": 18
+					},
+					"Name": "TestTarget",
+					"OuterPosition": {
+						"Character": 567,
+						"Column": 10,
+						"File": "/Deploy/Tests/BuildSystemTests/ReplacedExpandedGroup/Test.MBuildSystem",
+						"Line": 57
+					}
+				}
+			}
+		}
+	}
+}

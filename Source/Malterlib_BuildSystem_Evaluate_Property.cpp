@@ -470,7 +470,7 @@ namespace NMib::NBuildSystem
 			// Recursive, lets evaluate at parent scope
 			if (_Entity.m_pParent != nullptr)
 			{
-				auto pParent = _Entity.m_pParent;
+				auto pParent = _Entity.m_pParent.f_Get();
 				while (pParent)
 				{
 					auto *pValue = pParent->m_EvaluatedProperties.m_Properties.f_FindEqual(_Key);
@@ -633,7 +633,7 @@ namespace NMib::NBuildSystem
 				}
 			}
 
-			auto pParent = _Entity.m_pParent;
+			auto pParent = _Entity.m_pParent.f_Get();
 			while (pParent)
 			{
 				auto *pValue = pParent->m_EvaluatedProperties.m_Properties.f_FindEqual(_Key);

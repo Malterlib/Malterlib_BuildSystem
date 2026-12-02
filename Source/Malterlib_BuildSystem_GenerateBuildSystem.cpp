@@ -994,32 +994,29 @@ namespace NMib::NBuildSystem
 				Workspace.m_Targets
 				, [&](CTargetInfo &_Target)
 				{
+					for (bool bDoneSomething = true; fg_Exchange(bDoneSomething, false);)
 					{
-						CExpandEntityState ExpandState;
-						for (bool bDoneSomething = true; fg_Exchange(bDoneSomething, false);)
-						{
-							f_CheckCancelledException();
+						f_CheckCancelledException();
 
-							f_PopulateTargetAllFiles(ExpandState, *_Target.m_pOuterEntity);
+						f_PopulateTargetAllFiles(*_Target.m_pOuterEntity);
 
-							if (f_ExpandTargetGroups(ExpandState, Evaluated, *_Target.m_pOuterEntity))
-								bDoneSomething = true;
+						if (f_ExpandTargetGroups(Evaluated, *_Target.m_pOuterEntity))
+							bDoneSomething = true;
 
-							f_PopulateTargetAllFiles(ExpandState, *_Target.m_pOuterEntity);
+						f_PopulateTargetAllFiles(*_Target.m_pOuterEntity);
 
-							if (f_ExpandTargetFiles(ExpandState, Evaluated, *_Target.m_pOuterEntity))
-								bDoneSomething = true;
+						if (f_ExpandTargetFiles(Evaluated, *_Target.m_pOuterEntity))
+							bDoneSomething = true;
 
-							f_PopulateTargetAllFiles(ExpandState, *_Target.m_pOuterEntity);
+						f_PopulateTargetAllFiles(*_Target.m_pOuterEntity);
 
-							if (f_GenerateTargetFiles(Evaluated, *_Target.m_pOuterEntity))
-								bDoneSomething = true;
+						if (f_GenerateTargetFiles(Evaluated, *_Target.m_pOuterEntity))
+							bDoneSomething = true;
 
-							f_PopulateTargetAllFiles(ExpandState, *_Target.m_pOuterEntity);
-						}
-
-						ExpandState.m_bEnabled = true;
+						f_PopulateTargetAllFiles(*_Target.m_pOuterEntity);
 					}
+
+					fs_RemoveExpandedEntities(*_Target.m_pOuterEntity);
 
 					auto fFindFiles = [&](this auto &&_fThis, CEntity &_Entity, CGroupInfo *_pParentGroup) -> void
 						{
