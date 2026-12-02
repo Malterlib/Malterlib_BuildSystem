@@ -1018,7 +1018,7 @@ namespace NMib::NBuildSystem
 							f_PopulateTargetAllFiles(ExpandState, *_Target.m_pOuterEntity);
 						}
 
-						ExpandState.m_bEnabled = true;
+						ExpandState.m_pTarget = _Target.m_pOuterEntity;
 					}
 
 					auto fFindFiles = [&](this auto &&_fThis, CEntity &_Entity, CGroupInfo *_pParentGroup) -> void
