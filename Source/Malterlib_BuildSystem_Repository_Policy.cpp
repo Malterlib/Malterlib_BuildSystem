@@ -41,7 +41,7 @@ namespace NMib::NBuildSystem::NRepository
 				, .m_HostingProvider = _Options.m_HostingProvider
 				, .m_fOnCreate = g_ActorFunctor / [=](CStr _Name, CStr _CreatedValues) -> TCFuture<void>
 				{
-					_Options.m_fOutputInfo(EOutputType_Warning, "{}Appying policy resulted in created repository '{}'"_f << _Options.f_PretendDescription() << _Options.m_Url);
+					_Options.m_fOutputInfo(EOutputType_Warning, "{}Applying policy resulted in created repository '{}'"_f << _Options.f_PretendDescription() << _Options.m_Url);
 
 					co_return {};
 				}
@@ -50,7 +50,7 @@ namespace NMib::NBuildSystem::NRepository
 					_Options.m_fOutputInfo
 						(
 							EOutputType_Warning
-							, "{}Appying policy resulted in updated repository properties on repository '{}'. Updated values:\n{}"_f
+							, "{}Applying policy resulted in updated repository properties on repository '{}'. Updated values:\n{}"_f
 							<< _Options.f_PretendDescription()
 							<< _Options.m_Url
 							<< _UpdatedValues.f_Indent("    ", true)
@@ -83,7 +83,7 @@ namespace NMib::NBuildSystem::NRepository
 					_Options.m_fOutputInfo
 						(
 							EOutputType_Normal
-							, "{}Appying policy resulted in add permissions to repository '{}': {}"_f << _Options.f_PretendDescription() << _Options.m_Url << _CreatedValues
+							, "{}Applying policy resulted in add permissions to repository '{}': {}"_f << _Options.f_PretendDescription() << _Options.m_Url << _CreatedValues
 						)
 					;
 
@@ -94,7 +94,7 @@ namespace NMib::NBuildSystem::NRepository
 					_Options.m_fOutputInfo
 						(
 							EOutputType_Warning
-							, "{}Appying policy resulted in updated permissions on repository '{}': {}"_f << _Options.f_PretendDescription() << _Options.m_Url << _UpdatedValues
+							, "{}Applying policy resulted in updated permissions on repository '{}': {}"_f << _Options.f_PretendDescription() << _Options.m_Url << _UpdatedValues
 						)
 					;
 
@@ -105,7 +105,7 @@ namespace NMib::NBuildSystem::NRepository
 					_Options.m_fOutputInfo
 						(
 							EOutputType_Warning
-							, "{}Appying policy resulted in removed permissions on repository '{}': {}"_f << _Options.f_PretendDescription() << _Options.m_Url << _DeletedValues
+							, "{}Applying policy resulted in removed permissions on repository '{}': {}"_f << _Options.f_PretendDescription() << _Options.m_Url << _DeletedValues
 						)
 					;
 
@@ -131,7 +131,7 @@ namespace NMib::NBuildSystem::NRepository
 					_Options.m_fOutputInfo
 						(
 							EOutputType_Normal
-							, "{}Appying policy resulted in created branch protection rule for branch pattern '{}' on '{}'"_f << _Options.f_PretendDescription() << _Name << _Options.m_Url
+							, "{}Applying policy resulted in created branch protection rule for branch pattern '{}' on '{}'"_f << _Options.f_PretendDescription() << _Name << _Options.m_Url
 						)
 					;
 
@@ -142,7 +142,7 @@ namespace NMib::NBuildSystem::NRepository
 					_Options.m_fOutputInfo
 						(
 							EOutputType_Warning
-							, "{}Appying policy resulted in updated branch protection rule for branch pattern '{}' on '{}'. Updated values:\n{}"_f
+							, "{}Applying policy resulted in updated branch protection rule for branch pattern '{}' on '{}'. Updated values:\n{}"_f
 							<< _Options.f_PretendDescription()
 							<< _Name
 							<< _Options.m_Url
@@ -179,7 +179,7 @@ namespace NMib::NBuildSystem::NRepository
 					_Options.m_fOutputInfo
 						(
 							EOutputType_Normal
-							, "{}Appying policy resulted in created generic ruleset for branch pattern '{}' on '{}'"_f << _Options.f_PretendDescription() << _Name << _Options.m_Url
+							, "{}Applying policy resulted in created generic ruleset for branch pattern '{}' on '{}'"_f << _Options.f_PretendDescription() << _Name << _Options.m_Url
 						)
 					;
 
@@ -190,7 +190,7 @@ namespace NMib::NBuildSystem::NRepository
 					_Options.m_fOutputInfo
 						(
 							EOutputType_Warning
-							, "{}Appying policy resulted in updated generic ruleset for branch pattern '{}' on '{}'. Updated values:\n{}"_f
+							, "{}Applying policy resulted in updated generic ruleset for branch pattern '{}' on '{}'. Updated values:\n{}"_f
 							<< _Options.f_PretendDescription()
 							<< _Name
 							<< _Options.m_Url
@@ -254,7 +254,7 @@ namespace NMib::NBuildSystem::NRepository
 					_Options.m_fOutputInfo
 						(
 							EOutputType_Warning
-							, "{}Appying policy resulted in updated actions settings on repository '{}'. Updated values:\n{}"_f
+							, "{}Applying policy resulted in updated actions settings on repository '{}'. Updated values:\n{}"_f
 							<< _Options.f_PretendDescription()
 							<< _Options.m_Url
 							<< _UpdatedValues.f_Indent("    ", true)
