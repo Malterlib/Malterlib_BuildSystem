@@ -230,8 +230,7 @@ namespace NMib::NBuildSystem
 			CExpandEntityState();
 			~CExpandEntityState();
 
-			NContainer::TCSet<CEntityMutablePointer> m_OldEntitiesToRemove;
-			bool m_bEnabled = false;
+			CEntity *m_pTarget = nullptr; // Set when the expansion is done, which removes the expanded entities
 		};
 
 		struct CFileWithDigest

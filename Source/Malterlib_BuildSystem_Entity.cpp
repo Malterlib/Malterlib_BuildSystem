@@ -22,6 +22,7 @@ namespace NMib::NBuildSystem
 		, m_ChildEntitiesOrdered(fg_Move(_Other.m_ChildEntitiesOrdered))
 		, m_pParent(fg_Exchange(_Other.m_pParent, nullptr))
 		, m_EvaluatedProperties(fg_Move(_Other.m_EvaluatedProperties))
+		, m_bRemoveAfterExpansion(_Other.m_bRemoveAfterExpansion)
 	{
 #ifdef DMibBuildSystem_DebugReferences
 #	ifdef DMibBuildSystem_DebugReferencesAdvanced

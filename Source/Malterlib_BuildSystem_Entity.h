@@ -145,6 +145,7 @@ namespace NMib::NBuildSystem
 		CEntity *m_pParent;
 
 		CEvaluatedProperties m_EvaluatedProperties;
+		bool m_bRemoveAfterExpansion = false; // Expanded, and removed when the expansion of its target is done; a copy isn't
 
 #if defined(DMibBuildSystem_DebugReferences)
 		DIfRefCountDebugging(NStorage::CRefCountDebugReference m_DebugSelfRef);
