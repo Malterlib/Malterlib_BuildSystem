@@ -354,6 +354,7 @@ namespace NMib::NBuildSystem::NRepository
 		EAnsiEncodingFlag f_AnsiFlags() const;
 		TCFuture<CActorSubscription> f_SequenceConfigChanges(CStr const &_Path);
 		TCFuture<CActorSubscription> f_SequenceLfsReleaseIndexUpdates();
+		TCFuture<CActorSubscription> f_SequencePolicyApplies();
 		bool f_UpdateCoreExcludesFileLocation(CStr const &_Path);
 		void f_IncrementBranchCreated(CStr const &_FromBranch, CStr const &_ToBranch, CStr const &_Repository);
 		void f_IncrementBranchSwitched(CStr const &_FromBranch, CStr const &_ToBranch, CStr const &_Repository);
@@ -389,6 +390,9 @@ namespace NMib::NBuildSystem::NRepository
 		CLowLevelRecursiveLock mp_GitConfigSequencersLock;
 		TCMap<CStr, CSequencer> mp_GitConfigSequencers;
 		CSequencer mp_LfsReleaseIndexUpdateSequencer{"LFS release index updates", 8};
+		// A repository's policy is applied one request at a time, and this many keep the hosting provider's request limits busy,
+		// so that repositories finish one after another instead of all of them at the end
+		CSequencer mp_PolicyApplySequencer{"Policy applies", 4};
 
 		CLowLevelRecursiveLock mp_CoreExcludesFileLocationLock;
 		TCSet<CStr> mp_CoreExcludesFileLocationUpdated;
@@ -743,7 +747,17 @@ namespace NMib::NBuildSystem::NRepository
 		-> TCUnsafeFuture<CFilteredRepos>
 	;
 
-	TCFuture<void> fg_ApplyPolicies(CStr _Url, CStr _RepoDir, CEJsonSorted _Policy, EApplyPolicyFlag _Flags, TCFunction<void (EOutputType _OutputType, CStr const &_String)> _fOutputInfo);
+	auto fg_ApplyPolicies
+		(
+			CStr _Url
+			, CStr _RepoDir
+			, CEJsonSorted _Policy
+			, EApplyPolicyFlag _Flags
+			, TCFunction<void (EOutputType _OutputType, CStr const &_String)> _fOutputInfo
+			, NStorage::TCSharedPointer<NAtomic::TCAtomic<bool>> _pCancelled
+		)
+		-> TCFuture<void>
+	;
 
 	template <typename tf_FOutput>
 	void fg_OutputRepositoryInfo(EOutputType _OutputType, CStr const &_Info, EAnsiEncodingFlag _AnsiFlags, CStr const &_RepoName, umint _MaxRepoWidth, tf_FOutput const &_fOutput);

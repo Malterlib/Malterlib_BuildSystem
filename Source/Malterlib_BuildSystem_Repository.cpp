@@ -345,6 +345,11 @@ namespace NMib::NBuildSystem
 			return mp_LfsReleaseIndexUpdateSequencer.f_Sequence();
 		}
 
+		TCFuture<CActorSubscription> CStateHandler::f_SequencePolicyApplies()
+		{
+			return mp_PolicyApplySequencer.f_Sequence();
+		}
+
 		bool CStateHandler::f_UpdateCoreExcludesFileLocation(CStr const &_Path)
 		{
 			DLock(mp_CoreExcludesFileLocationLock);
@@ -4075,7 +4080,10 @@ namespace NMib::NBuildSystem
 						CEJsonSorted const EmptyPolicy(EJsonType_Object);
 						auto const &Policy = bWantApplyPolicy ? Remote.m_Properties.m_Policy : EmptyPolicy;
 
-						co_await fg_ApplyPolicies(Remote.m_Properties.m_URL, Location, Policy, Flags, fApplyPolicyOutputInfo);
+						auto PolicyApplySequence = co_await o_StateHandler.f_SequencePolicyApplies();
+						co_await _BuildSystem.f_CheckCancelled();
+
+						co_await fg_ApplyPolicies(Remote.m_Properties.m_URL, Location, Policy, Flags, fApplyPolicyOutputInfo, _BuildSystem.f_GetCancelledPointer());
 					}
 				}
 

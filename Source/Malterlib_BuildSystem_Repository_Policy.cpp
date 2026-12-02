@@ -272,9 +272,28 @@ namespace NMib::NBuildSystem::NRepository
 		co_return {};
 	}
 
-	TCFuture<void> fg_ApplyPolicies(CStr _Url, CStr _RepoDir, CEJsonSorted _Policy, EApplyPolicyFlag _Flags, TCFunction<void (EOutputType _OutputType, CStr const &_String)> _fOutputInfo)
+	/// Stops before the next section of the policy once _pCancelled is set
+	auto fg_ApplyPolicies
+		(
+			CStr _Url
+			, CStr _RepoDir
+			, CEJsonSorted _Policy
+			, EApplyPolicyFlag _Flags
+			, TCFunction<void (EOutputType _OutputType, CStr const &_String)> _fOutputInfo
+			, TCSharedPointer<TCAtomic<bool>> _pCancelled
+		)
+		-> TCFuture<void>
 	{
 		co_await ECoroutineFlag_CaptureExceptions;
+
+		auto fCheckCancelled = [&]() -> TCWrapped<void>
+			{
+				if (_pCancelled && _pCancelled->f_Load())
+					return DMibErrorInstance("Aborted");
+
+				return {};
+			}
+		;
 
 		NWeb::NHTTP::CURL Url(_Url);
 		CStr Provider = fg_GetHostingProviderClassName(_Url);
@@ -317,19 +336,30 @@ namespace NMib::NBuildSystem::NRepository
 			// existing repositories.
 			CEJsonSorted const EmptySettings(EJsonType_Object);
 			auto const &Settings = pRepositorySettings ? *pRepositorySettings : EmptySettings;
+
+			co_await fCheckCancelled();
 			bool bCreated = co_await (fg_ApplyPolicies_RepositorySettings(Options, Settings) % fErrorContext("RepositorySettings"));
 			if (bCreated && fg_IsSet(_Flags, EApplyPolicyFlag::mc_Pretend))
 				co_return {};
 		}
 
 		if (auto pPermissions = _Policy.f_GetMember("Permissions"))
+		{
+			co_await fCheckCancelled();
 			co_await (fg_ApplyPolicies_Permissions(Options, *pPermissions) % fErrorContext("Permissions"));
+		}
 
 		if (_Policy.f_GetMember("BranchProtection") || _Policy.f_GetMember("GenericRules") || _Policy.f_GetMember("RemoveOther"))
+		{
+			co_await fCheckCancelled();
 			co_await (fg_ApplyPolicies_Rules(Options, _Policy) % fErrorContext("BranchProtection and GenericRules"));
+		}
 
 		if (auto pActions = _Policy.f_GetMember("ActionsSettings"))
+		{
+			co_await fCheckCancelled();
 			co_await (fg_ApplyPolicies_ActionsSettings(Options, *pActions) % fErrorContext("ActionsSettings"));
+		}
 
 		co_return {};
 	}
