@@ -277,7 +277,7 @@ namespace NMib::NBuildSystem
 						{
 							CLogEntryFull Entry;
 							Entry.m_Commit = "unreconciled";
-							Entry.m_Author = Client.f_GetUser();
+							Entry.m_Author = Client.f_GetActiveUser();
 							Entry.m_Message = "Unreconciled workspace changes";
 							Entry.m_FirstLine = Entry.m_Message;
 							Entries.f_InsertFirst(fg_Move(Entry));
