@@ -183,7 +183,12 @@ namespace NMib::NBuildSystem
 							fg_FunctionType(g_String, fg_FunctionParam(g_String, gc_ConstString__FileName))
 							, [](CBuildSystem const &_This, CBuildSystem::CEvalPropertyValueContext &_Context, TCVector<CEJsonSorted> &&_Params) -> CEJsonSorted
 							{
-								return _This.mp_FindCache.f_ResolveSymbolicLink(_Params[0].f_String());
+								CStr FileName = _Params[0].f_String();
+
+								// Generation checks the target's modification time through the link.
+								_This.f_AddSourceFile(FileName, nullptr);
+
+								return _This.mp_FindCache.f_ResolveSymbolicLink(FileName);
 							}
 							, DMibBuildSystemFilePosition
 						}
