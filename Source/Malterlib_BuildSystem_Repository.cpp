@@ -207,7 +207,7 @@ namespace NMib::NBuildSystem
 		}
 
 		CRemote::CRemote(CRemote &&_Other)
-			: m_Name(fg_Move(fg_RemoveQualifiers(_Other.m_Name)))
+			: m_Name(_Other.m_Name)
 			, m_Properties(fg_Move(_Other.m_Properties))
 			, m_bCanPush(_Other.m_bCanPush)
 		{

@@ -42,7 +42,7 @@ namespace NMib::NBuildSystem
 	CPropertyKey &CPropertyKey::operator = (CPropertyKey const &_Other)
 	{
 		m_TypeAndHash = _Other.m_TypeAndHash;
-		fg_RemoveQualifiers(m_Name) = _Other.m_Name;
+		m_Name = _Other.m_Name;
 
 		return *this;
 	}
@@ -50,7 +50,7 @@ namespace NMib::NBuildSystem
 	CPropertyKey &CPropertyKey::operator = (CPropertyKey &&_Other)
 	{
 		m_TypeAndHash = _Other.m_TypeAndHash;
-		fg_RemoveQualifiers(m_Name) = fg_Move(fg_RemoveQualifiers(_Other.m_Name));
+		m_Name = fg_Move(_Other.m_Name);
 
 		return *this;
 	}

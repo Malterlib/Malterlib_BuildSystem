@@ -105,7 +105,7 @@ namespace NMib::NBuildSystem
 		constexpr CStringAndHash f_GetStringAndHash() const;
 
 		CPropertyKeyTypeAndHash m_TypeAndHash;
-		NStr::CStr const m_Name;
+		NStr::CStr m_Name;
 	};
 
 	enum EEntityType : uint32
