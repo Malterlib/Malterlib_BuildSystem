@@ -36,6 +36,12 @@ namespace NMib::NBuildSystem
 		, EHandleRepositoryRemovedAction_Delete
 	};
 
+	enum EHandleRepositoryCheckoutAction
+	{
+		EHandleRepositoryCheckoutAction_None
+		, EHandleRepositoryCheckoutAction_Switch
+	};
+
 	enum EDetailedPositions
 	{
 		EDetailedPositions_Enable
@@ -65,6 +71,7 @@ namespace NMib::NBuildSystem
 		CGenerateSettings m_Settings;
 		NContainer::TCMap<NStr::CStr, EHandleRepositoryAction> m_ReconcileActions;
 		NContainer::TCMap<NStr::CStr, EHandleRepositoryRemovedAction> m_ReconcileRemovedActions;
+		NContainer::TCMap<NStr::CStr, EHandleRepositoryCheckoutAction> m_ReconcileCheckoutActions;
 		CBuildSystemLockSettings m_LockSettings;
 		NStorage::TCOptional<NStr::CStr> m_BaseBranch;                           // From --base-branch, overriding the base in .malterlib-base for one run
 		NStr::CStr m_VerifyHook;                                                 // The command update-repos runs on each batch of changes before writing them; only from the command line

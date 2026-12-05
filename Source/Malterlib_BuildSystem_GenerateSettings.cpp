@@ -114,5 +114,22 @@ namespace NMib::NBuildSystem
 
 			m_ReconcileRemovedActions[WildCard] = Action;
 		}
+
+		if (auto *pValue = _Params.f_GetMember("ReconcileCheckout"))
+		{
+			for (auto &RepoOptions : pValue->f_String().f_Split<true>(","))
+			{
+				CStr WildCard;
+				CStr ActionStr;
+				aint nParsed = 0;
+				(CStr::CParse("{}:{}") >> WildCard >> ActionStr).f_Parse(RepoOptions, nParsed);
+				if (nParsed != 2)
+					DError("Use --reconcile-checkout=<Wildcard>:switch. Separate multiple entries with commas.");
+				if (ActionStr != "switch")
+					DError("The only action for --reconcile-checkout is 'switch'.");
+
+				m_ReconcileCheckoutActions[WildCard] = EHandleRepositoryCheckoutAction_Switch;
+			}
+		}
 	}
 }

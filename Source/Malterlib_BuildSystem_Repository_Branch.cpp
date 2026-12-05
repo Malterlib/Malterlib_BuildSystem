@@ -297,7 +297,11 @@ namespace NMib::NBuildSystem
 
 				CStr TargetBranch = _Branch ? *_Branch : Repo.m_OriginProperties.m_DefaultBranch;
 				if (fg_GetBranch(Repo, DynamicInfo) == TargetBranch)
+				{
+					if (!(_Flags & ERepoBranchFlag_Pretend))
+						fg_RecordBranch(DynamicInfo.m_DataDir, TargetBranch);
 					continue;
+				}
 
 				TCVector<CStr> ParamsCheckout = {"checkout", "-B", TargetBranch};
 
@@ -311,6 +315,9 @@ namespace NMib::NBuildSystem
 							{
 								auto Result = co_await Launches.f_Launch(Repo, ParamsCheckout, fg_LogAllFunctor()).f_Wrap();
 								Launches.f_RepoDone();
+
+								if (Result)
+									fg_RecordBranch(DynamicInfo.m_DataDir, TargetBranch);
 
 								co_return fg_Move(Result);
 							}

@@ -7,6 +7,7 @@
 #include <Mib/Perforce/Ignore>
 #include <Mib/Perforce/Wrapper>
 #include <Mib/Concurrency/AsyncDestroy>
+#include <Mib/Core/OnScopeExitCatch>
 #include <Mib/Encoding/EJson>
 #include <Mib/Encoding/JsonShortcuts>
 #include <Mib/Git/LfsReleaseStore>
@@ -146,6 +147,33 @@ To show current status without reconciling use:
 		<< Colors.f_StatusError()
 		<< Options
 		<< OutputDirectory
+	;
+}
+
+CStr fg_ReconcileCheckoutHelp(EAnsiEncodingFlag _AnsiFlags)
+{
+	NMib::NBuildSystem::NRepository::CColors Colors(_AnsiFlags);
+
+	return R"---(
+If the expected branch exists locally, you can check it out with {0}git -C <CheckoutPath> checkout <Branch>{1}.
+
+To let mib switch the repository, run
+  {0}./mib update-repos '--reconcile-checkout=<RepositoryId>:switch'{1}
+Wildcards match repository identifiers. Separate multiple entries with commas.
+If the expected branch is missing locally, mib creates it at the pin when a pin is available.
+
+If the switch needs reconciliation, compare the tip of the branch being checked out with the commit pinned for
+the repository before choosing an action.
+If you choose a command-line action, add {0}'--reconcile=<RepositoryId>:<Action>'{1} to the same command.
+{0}(Resolve manually){1} is a recommendation to reconcile the branch by hand.
+
+mib stashes local changes by default, using the branch name or detached-<Commit> as a label.
+Use {0}--no-stash{1} to skip stashing before the switch.
+Before switching from detached HEAD with {0}--reconcile-checkout{1}, mib lists commits that no local branch,
+remote-tracking branch or tag contains.
+)---"_f
+		<< Colors.f_RepositoryName()
+		<< Colors.f_Default()
 	;
 }
 
@@ -809,6 +837,7 @@ namespace NMib::NBuildSystem
 				, CBuildSystem const &_BuildSystem
 				, TCMap<CStr, CRepository const *> const &_AllRepositories
 				, EHandleRepositoryAction _ReconcileAction
+				, EHandleRepositoryCheckoutAction _CheckoutAction
 				, umint _MaxRepoWidth
 				, CMainRepoInfo const &_MainRepoInfo
 				, bool _bStash
@@ -1471,7 +1500,10 @@ namespace NMib::NBuildSystem
 					co_await ECoroutineFlag_CaptureMalterlibExceptions;
 					if ((co_await fLaunchGit({"status", "--porcelain"}, _Location)).f_Trim().f_IsEmpty())
 						co_return false;
-					fOutputInfo(EOutputType_Normal, "Stashing local changes on branch '{}'"_f << _CurrentBranch);
+					if (_CurrentBranch.f_IsEmpty())
+						fOutputInfo(EOutputType_Normal, "Stashing local changes from detached HEAD as '{}'"_f << _StashName);
+					else
+						fOutputInfo(EOutputType_Normal, "Stashing local changes on branch '{}'"_f << _CurrentBranch);
 					co_await fLaunchGit({"stash", "push", "--include-untracked", "-m", _StashName}, _Location);
 					co_return true;
 				}
@@ -1639,6 +1671,20 @@ namespace NMib::NBuildSystem
 			// CI/cache-warming mode: repository state is disposable and should be reset
 			// back to the configured hashes instead of preserving local work.
 			bool bForceReset = fg_GetSys()->f_GetEnvironmentVariable("MalterlibRepositoryHardReset", "") == gc_ConstString_true.m_String;
+
+			CStr ExpectedBranch = fg_GetExpectedBranch(_Repo, _MainRepoInfo.m_Branch, _MainRepoInfo.m_DefaultBranch);
+
+			// A post-checkout hook can fail after HEAD moves to the expected branch.
+			auto RecordBranchOnFailure = g_OnScopeExitCatch / [&]
+				{
+					if (bIsRoot || ExpectedBranch.f_IsEmpty() || !CFile::fs_FileExists(Location / ".git"))
+						return;
+
+					auto FailureDynamicInfo = fg_GetRepositoryDynamicInfo(_Repo);
+					if (!fg_IsSubmodule(FailureDynamicInfo.m_DataDir) && fg_GetBranch(_Repo, FailureDynamicInfo) == ExpectedBranch)
+						fg_RecordBranch(FailureDynamicInfo.m_DataDir, ExpectedBranch);
+				}
+			;
 
 			bool bCloneNew = false;
 			if (CFile::fs_FileExists(Location))
@@ -4145,9 +4191,17 @@ namespace NMib::NBuildSystem
 			CStr CurrentHash = o_StateHandler.f_GetHash(_Repo.m_StateFile, Location, _Repo.m_Identity, true);
 			CStr HeadHash = fg_GetGitHeadHash(_Repo, DynamicInfo);
 
-			CStr ExpectedBranch = fg_GetExpectedBranch(_Repo, _MainRepoInfo.m_Branch, _MainRepoInfo.m_DefaultBranch);
 			CStr CurrentBranch = fg_GetBranch(_Repo, DynamicInfo);
 			bool bNeedBranchSwitch = !ExpectedBranch.f_IsEmpty() && CurrentBranch != ExpectedBranch;
+
+			// Record the branch before a rebase can leave HEAD detached.
+			auto fRecordExpectedBranch = [&]
+				{
+					if (!ExpectedBranch.f_IsEmpty() && !fg_IsSubmodule(DynamicInfo.m_DataDir))
+						fg_RecordBranch(DynamicInfo.m_DataDir, ExpectedBranch);
+				}
+			;
+
 			CStr ExpectedBranchConfigHash = ConfigHash;
 			if (bNeedBranchSwitch)
 				ExpectedBranchConfigHash = co_await fPopulateConfigHashFromBranchIfExists(ConfigHash, Location, ExpectedBranch);
@@ -4176,6 +4230,7 @@ namespace NMib::NBuildSystem
 				co_await fFetchIfCommitMissing(CloneConfigHash, Location);
 				co_await fVerify(CStr(), CloneConfigHash);
 				co_await fLaunchGit({"checkout", "-f", "-B", ExpectedBranch, fCommitObject(CloneConfigHash)}, Location);
+				fRecordExpectedBranch();
 				co_await fSetUpstreamTracking(ExpectedBranch, Location);
 
 				if (_Repo.m_bUpdateSubmodules)
@@ -4189,6 +4244,39 @@ namespace NMib::NBuildSystem
 				HeadHash = CloneConfigHash;
 				TargetHash = CloneConfigHash;
 				bChanged = true;
+			}
+
+			CStr FromBranch = CurrentBranch;
+			if (bNeedBranchSwitch && !bForceReset && !fg_IsSubmodule(DynamicInfo.m_DataDir))
+			{
+				CStr RecordedBranch = fg_GetRecordedBranch(DynamicInfo.m_DataDir);
+				bool bDetached = CurrentBranch.f_IsEmpty();
+				bool bLeftByMib = RecordedBranch.f_IsEmpty() || CurrentBranch == RecordedBranch;
+
+				// Older MTools can follow a root branch without updating the record.
+				for (auto &RootBranch : _MainRepoInfo.m_LocalBranches)
+					bLeftByMib = bLeftByMib || CurrentBranch == fg_GetExpectedBranch(_Repo, RootBranch, _MainRepoInfo.m_DefaultBranch);
+
+				if (bDetached || !bLeftByMib)
+				{
+					if (_CheckoutAction != EHandleRepositoryCheckoutAction_Switch)
+					{
+						CStr Current = bDetached ? CStr("detached at {}"_f << HeadHash) : CStr("on '{}'"_f << CurrentBranch);
+						CStr Recorded = RecordedBranch.f_IsEmpty() ? CStr() : CStr(", not on '{}' where mib left it"_f << RecordedBranch);
+						fOutputInfo(EOutputType_Error, "Branch switch to '{}' refused: it is {}{}"_f << ExpectedBranch << Current << Recorded);
+						co_return DMibErrorInstanceBuildSystemReconcileHelp(fg_ReconcileCheckoutHelp(o_StateHandler.f_AnsiFlags()));
+					}
+
+					if (bDetached)
+					{
+						// A detached HEAD has no branch to switch back to for automatic stash restoration.
+						FromBranch = "detached-{}"_f << (co_await fLaunchGit({"rev-parse", "--short", "HEAD"}, Location)).f_Trim();
+
+						CStr Unreachable = (co_await fLaunchGit({"log", "--format=%H %s", "HEAD", "--not", "--branches", "--remotes", "--tags"}, Location)).f_Trim();
+						if (!Unreachable.f_IsEmpty())
+							fOutputInfo(EOutputType_Warning, "No local branch, remote-tracking branch or tag contains these commits on detached HEAD.\n{}"_f << Unreachable);
+					}
+				}
 			}
 
 			bool bReconciliationHandled = false;
@@ -4214,13 +4302,14 @@ namespace NMib::NBuildSystem
 
 							if (bForceReset)
 							{
-								if (HeadHash != ConfigHash || co_await fLaunchGitNonEmpty({"status", "--porcelain"}, Location))
+								if (HeadHash != ConfigHash || bNeedBranchSwitch || co_await fLaunchGitNonEmpty({"status", "--porcelain"}, Location))
 								{
 									// bForceReset is the CI hard-reset path: do not stash or restore
 									// local changes, because the requested mode is to discard them.
 									fOutputInfo(EOutputType_Warning, "Force Resetting to '{}'"_f << ConfigHash);
 									co_await fVerify(HeadHash, ConfigHash);
 									co_await fLaunchGit({"checkout", "-f", "-B", ExpectedBranch, fCommitObject(ConfigHash)}, Location);
+									fRecordExpectedBranch();
 
 									co_await fSetUpstreamTracking(ExpectedBranch, Location);
 									co_await fLaunchGit({"clean", "-fd"}, Location);
@@ -4339,7 +4428,7 @@ namespace NMib::NBuildSystem
 
 									if (bNeedBranchSwitch)
 									{
-										CStr UniqueStashName = fMakeUniqueStashName(CurrentBranch);
+										CStr UniqueStashName = fMakeUniqueStashName(FromBranch);
 										bool bStashed = false;
 										auto RestoreOnFailure = co_await fg_AsyncDestroy(fMakeStashRestoreHook(Location, UniqueStashName, bStashed));
 
@@ -4349,6 +4438,7 @@ namespace NMib::NBuildSystem
 										fOutputInfo(EOutputType_Warning, "Switching to branch '{}' and resetting to {}"_f << ExpectedBranch << ConfigHash);
 										co_await fLaunchGit({"checkout", "-B", ExpectedBranch, fCommitObject(ConfigHash)}, Location);
 										RestoreOnFailure.f_Clear();
+										fRecordExpectedBranch();
 
 										co_await fSetUpstreamTracking(ExpectedBranch, Location);
 										co_await fUnstashIfExists(Location, ExpectedBranch);
@@ -4357,6 +4447,7 @@ namespace NMib::NBuildSystem
 									{
 										fOutputInfo(EOutputType_Warning, "Resetting to {} and recovering from detached head"_f << ConfigHash);
 										co_await fLaunchGit({"checkout", "-f", "-B", ExpectedBranch, fCommitObject(ConfigHash)}, Location);
+										fRecordExpectedBranch();
 										co_await fSetUpstreamTracking(ExpectedBranch, Location);
 									}
 									else
@@ -4379,7 +4470,7 @@ namespace NMib::NBuildSystem
 										co_return fRefuseUnverifiable("Rebasing on {}"_f << ConfigHash);
 									}
 
-									CStr UniqueStashName = fMakeUniqueStashName(CurrentBranch);
+									CStr UniqueStashName = fMakeUniqueStashName(FromBranch);
 									bool bStashed = false;
 									auto RestoreOnFailure = co_await fg_AsyncDestroy(fMakeStashRestoreHook(Location, UniqueStashName, bStashed));
 
@@ -4391,6 +4482,7 @@ namespace NMib::NBuildSystem
 										fOutputInfo(EOutputType_Normal, "Switching to branch '{}' and rebasing on top of {}"_f << ExpectedBranch << ConfigHash);
 										co_await fLaunchGit({"checkout", ExpectedBranch}, Location);
 										RestoreOnFailure.f_Clear();
+										fRecordExpectedBranch();
 									}
 									else
 									{
@@ -4494,7 +4586,7 @@ namespace NMib::NBuildSystem
 								{
 									if (bNeedBranchSwitch)
 									{
-										CStr UniqueStashName = fMakeUniqueStashName(CurrentBranch);
+										CStr UniqueStashName = fMakeUniqueStashName(FromBranch);
 										bool bStashed = false;
 										auto RestoreOnFailure = co_await fg_AsyncDestroy(fMakeStashRestoreHook(Location, UniqueStashName, bStashed));
 
@@ -4505,6 +4597,7 @@ namespace NMib::NBuildSystem
 										co_await fVerify(HeadHash, TargetHash);
 										co_await fCheckoutVerifiedBranch(ExpectedBranch, TargetHash);
 										RestoreOnFailure.f_Clear();
+										fRecordExpectedBranch();
 
 										co_await fUnstashIfExists(Location, ExpectedBranch);
 									}
@@ -4584,20 +4677,21 @@ namespace NMib::NBuildSystem
 				{
 					co_await fFetchIfCommitMissing(ExpectedBranchConfigHash, Location);
 
-					CStr UniqueStashName = fMakeUniqueStashName(CurrentBranch);
+					CStr UniqueStashName = fMakeUniqueStashName(FromBranch);
 					bool bStashed = false;
 					auto RestoreOnFailure = co_await fg_AsyncDestroy(fMakeStashRestoreHook(Location, UniqueStashName, bStashed));
 
 					if (_bStash)
 						bStashed = co_await fStashIfNeeded(Location, CurrentBranch, UniqueStashName);
 
-					o_StateHandler.f_IncrementBranchCreated(CurrentBranch, ExpectedBranch, RepositoryIdentifier);
+					o_StateHandler.f_IncrementBranchCreated(FromBranch, ExpectedBranch, RepositoryIdentifier);
 					co_await fVerify(HeadHash, ExpectedBranchConfigHash.f_IsEmpty() ? HeadHash : ExpectedBranchConfigHash);
 					if (!ExpectedBranchConfigHash.f_IsEmpty())
 						co_await fLaunchGit({"checkout", "-b", ExpectedBranch, fCommitObject(ExpectedBranchConfigHash)}, Location);
 					else
 						co_await fLaunchGit({"checkout", "-b", ExpectedBranch}, Location);
 					RestoreOnFailure.f_Clear();
+					fRecordExpectedBranch();
 
 					co_await fSetUpstreamTracking(ExpectedBranch, Location);
 					bool bUnstashed = co_await fUnstashIfExists(Location, ExpectedBranch);
@@ -4606,17 +4700,18 @@ namespace NMib::NBuildSystem
 				}
 				else if (TargetHash == ConfigHash || ConfigHash.f_IsEmpty())
 				{
-					CStr UniqueStashName = fMakeUniqueStashName(CurrentBranch);
+					CStr UniqueStashName = fMakeUniqueStashName(FromBranch);
 					bool bStashed = false;
 					auto RestoreOnFailure = co_await fg_AsyncDestroy(fMakeStashRestoreHook(Location, UniqueStashName, bStashed));
 
 					if (_bStash)
 						bStashed = co_await fStashIfNeeded(Location, CurrentBranch, UniqueStashName);
 
-					o_StateHandler.f_IncrementBranchSwitched(CurrentBranch, ExpectedBranch, RepositoryIdentifier);
+					o_StateHandler.f_IncrementBranchSwitched(FromBranch, ExpectedBranch, RepositoryIdentifier);
 					co_await fVerify(HeadHash, TargetHash);
 					co_await fCheckoutVerifiedBranch(ExpectedBranch, TargetHash);
 					RestoreOnFailure.f_Clear();
+					fRecordExpectedBranch();
 
 					bool bUnstashed = co_await fUnstashIfExists(Location, ExpectedBranch);
 					if (HeadHash != TargetHash || bStashed || bUnstashed)
@@ -4645,6 +4740,12 @@ namespace NMib::NBuildSystem
 				if (fIsCheckedOut(Location) && CFile::fs_FileExists(PendingCheckoutFile))
 					CFile::fs_DeleteFile(PendingCheckoutFile);
 			}
+
+			RecordBranchOnFailure.f_Clear();
+
+			// Adopt a checkout that reached the expected branch outside mib.
+			if (fg_GetBranch(_Repo, DynamicInfo) == ExpectedBranch)
+				fRecordExpectedBranch();
 
 			CStr GitHeadHash = fg_GetGitHeadHash(_Repo, DynamicInfo);
 			o_StateHandler.f_SetHash(_Repo.m_StateFile, Location, GitHeadHash, _Repo.m_Identity, true);
@@ -5385,6 +5486,19 @@ namespace NMib::NBuildSystem
 			MainRepoInfo.m_DefaultBranch = "master";
 		}
 
+		// A detached root otherwise maps each sub-repository to its default branch.
+		if (MainRepoInfo.m_bIsValid && MainRepoInfo.m_Branch.f_IsEmpty() && fg_GetSys()->f_GetEnvironmentVariable("MalterlibRepositoryHardReset", "") != gc_ConstString_true.m_String)
+		{
+			CStr Head = CFile::fs_ReadStringFromFile(MainRepoInfo.m_DataDir / "HEAD", true).f_Trim();
+			co_return DMibErrorInstance
+				(
+					"The root repository is detached at {}. Check out a branch in the root or pass --skip-update."
+					" For ./mib build and ./mib build-target, set Malterlib_SkipUpdate=true."_f
+					<< Head
+				)
+			;
+		}
+
 		auto fGetReconcileActionByName = [&](CStr const &_RepoName)
 			{
 				if (mp_bNoReconcileOptions)
@@ -5420,6 +5534,23 @@ namespace NMib::NBuildSystem
 		auto fGetReconcileAction = [&](CRepository const &_Repo)
 			{
 				return fGetReconcileActionByName(_Repo.f_GetIdentifierName(BaseDir, BaseDir));
+			}
+		;
+
+		auto fGetReconcileCheckoutAction = [&](CRepository const &_Repo)
+			{
+				if (mp_bNoReconcileOptions)
+					return EHandleRepositoryCheckoutAction_None;
+
+				CStr RepoName = _Repo.f_GetIdentifierName(BaseDir, BaseDir);
+				for (auto &WildcardAction : mp_GenerateOptions.m_ReconcileCheckoutActions)
+				{
+					auto &Wildcard = mp_GenerateOptions.m_ReconcileCheckoutActions.fs_GetKey(WildcardAction);
+					if (fg_StrMatchWildcard(RepoName.f_GetStr(), Wildcard.f_GetStr()) == EMatchWildcardResult_WholeStringMatchedAndPatternExhausted)
+						return WildcardAction;
+				}
+
+				return EHandleRepositoryCheckoutAction_None;
 			}
 		;
 
@@ -5468,6 +5599,23 @@ namespace NMib::NBuildSystem
 		auto DestroyLaunchs = co_await co_await Launches.f_Init();
 
 		Launches.f_MeasureRepos(ReposOrdered, false);
+
+		if (MainRepoInfo.m_bIsValid)
+		{
+			auto BranchesResult = co_await Launches.f_Launch
+				(
+					MainRepoInfo.m_Location
+					, {"for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads"}
+					, {}
+					, CProcessLaunchActor::ESimpleLaunchFlag_None
+				)
+			;
+			if (BranchesResult.m_ExitCode)
+				co_return DMibErrorInstance("Could not list local branches in the root repository. {}"_f << BranchesResult.f_GetErrorOut().f_Trim());
+
+			for (auto &Branch : BranchesResult.f_GetStdOut().f_SplitLine<true>())
+				MainRepoInfo.m_LocalBranches.f_Insert(Branch);
+		}
 
 		// The batch numbers of a run go on in the process that a relaunch starts
 		CStr VerifyHookBatchFile = mp_OutputDir / "VerifyHookBatch";
@@ -5579,6 +5727,7 @@ namespace NMib::NBuildSystem
 											, *this
 											, AllRepositories
 											, fGetReconcileAction(_Repo)
+											, fGetReconcileCheckoutAction(_Repo)
 											, MaxRepoWidth
 											, MainRepoInfo
 											, mp_GenerateOptions.m_bStash

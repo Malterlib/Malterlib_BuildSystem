@@ -295,6 +295,7 @@ namespace NMib::NBuildSystem::NRepository
 		CStr m_CommonDir;
 		CStr m_Branch;
 		CStr m_DefaultBranch;
+		TCVector<CStr> m_LocalBranches;
 		bool m_bIsWorktree = false;
 		bool m_bIsValid = false;
 	};
@@ -713,6 +714,8 @@ namespace NMib::NBuildSystem::NRepository
 	CStr fg_GetBranchHash(CRepository const &_Repo, CRepositoryDynamicInfo const &_DynamicInfo, CStr const &_Branch);
 	CStr fg_GetRemoteBranchHash(CRepository const &_Repo, CRepositoryDynamicInfo const &_DynamicInfo, CStr const &_Remote, CStr const &_Branch);
 	CStr fg_GetBranch(CRepository const &_Repo, CRepositoryDynamicInfo const &_DynamicInfo);
+	CStr fg_GetRecordedBranch(CStr const &_DataDir);
+	void fg_RecordBranch(CStr const &_DataDir, CStr const &_Branch);
 	void fg_DetectGitBranchInfo(CStr const &_DataDir, CStr const &_CommonDir, CStr &o_Branch, CStr &o_DefaultBranch);
 	CStr fg_GetExpectedBranch(CRepository const &_Repo, CStr const &_MainRepoBranch, CStr const &_MainRepoDefaultBranch);
 	CMainRepoBranchInfo fg_GetMainRepoBranchInfo(CStr const &_BaseDir, TCVector<TCMap<CStr, CReposLocation>> const &_ReposOrdered);

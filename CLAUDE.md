@@ -337,6 +337,27 @@ build systems of the checkout wait for each other while they do (`BuildSystem/.m
 - Repositories that are left on disk are kept in `BuildSystems.json`. `--ignore-leave` reconciles them, and the removed
   repositories, as if none set `Repository.ReconcileRemoved "Leave"`, so that `--reconcile-removed` can delete them.
 
+### Manual Checkouts
+mib records the expected branch in `MalterlibBranch` in each sub-repository's Git directory, separately for each worktree.
+It writes the record when an update finds or checks out the expected branch and during `branch -f` and `unbranch -f`.
+
+When a sub-repository needs to switch, mib accepts a named branch if it matches the record, corresponds to a local
+branch of the root, or the sub-repository has no record. This lets checkouts made by older MTool versions follow the root.
+
+For other checkouts, including detached HEAD, use `--reconcile-checkout=<Wildcard>:switch` to allow the switch.
+If the switch needs reconciliation, compare the tip of the branch being checked out with the commit pinned for the
+repository. Follow [Reconciling Sub-Repositories](../Core/CLAUDE.md#reconciling-sub-repositories) to choose an action.
+Pass any `--reconcile` action you choose in the same command. `(Resolve manually)` is a recommendation to reconcile by hand.
+
+mib stashes local changes by default, using the branch name or `detached-<Commit>` as a label. Use `--no-stash` to skip
+stashing before the switch. Before switching from detached HEAD with `--reconcile-checkout`, mib lists commits that no
+local branch, remote-tracking branch or tag contains.
+
+A Git root must be on a named branch for a normal update. Use `--skip-update` to run a command with a detached Git root.
+For a root without Git metadata, mib reads `.malterlib-branch` and uses `master` when the file is absent or empty.
+
+`MalterlibRepositoryHardReset=true` bypasses the checkout checks and records the resulting branches.
+
 ### Verify Hook
 `./mib update-repos --verify-hook <Command>` lets a caller verify every change before it reaches a working tree, such as a
 review bot that only lets reviewed content onto disk. `update-repos` works breadth first, a level of repositories at a time:

@@ -325,16 +325,19 @@ namespace NMib::NBuildSystem::NRepository
 		CStr WorktreeHead = CFile::fs_ReadStringFromFile(WorktreeEntryDir + "/HEAD", true);
 		CFile::fs_WriteStringToFile(MainGitDir + "/HEAD", WorktreeHead, false);
 
-		CStr WorktreeIndexFile = WorktreeEntryDir + "/index";
-		CStr MainIndexFile = MainGitDir + "/index";
-		if (CFile::fs_FileExists(WorktreeIndexFile))
+		for (auto *pFile : {"index", "MalterlibBranch"})
 		{
-			if (CFile::fs_FileExists(MainIndexFile))
-				CFile::fs_DeleteFile(MainIndexFile);
-			CFile::fs_RenameFile(WorktreeIndexFile, MainIndexFile);
+			CStr WorktreeFile = WorktreeEntryDir / pFile;
+			CStr MainFile = MainGitDir / pFile;
+			if (CFile::fs_FileExists(WorktreeFile))
+			{
+				if (CFile::fs_FileExists(MainFile))
+					CFile::fs_DeleteFile(MainFile);
+				CFile::fs_RenameFile(WorktreeFile, MainFile);
+			}
+			else if (CFile::fs_FileExists(MainFile))
+				CFile::fs_DeleteFile(MainFile);
 		}
-		else if (CFile::fs_FileExists(MainIndexFile))
-			CFile::fs_DeleteFile(MainIndexFile);
 
 		CStr WorktreeConfigFile = WorktreeEntryDir + "/config.worktree";
 		if (CFile::fs_FileExists(WorktreeConfigFile))
@@ -404,9 +407,12 @@ namespace NMib::NBuildSystem::NRepository
 		CFile::fs_WriteStringToFile(WorktreeEntryDir + "/commondir", "../..\n", false);
 		CFile::fs_WriteStringToFile(WorktreeEntryDir + "/HEAD", CurrentHead, false);
 
-		CStr MainIndexFile = MainGitDir + "/index";
-		if (CFile::fs_FileExists(MainIndexFile))
-			CFile::fs_RenameFile(MainIndexFile, WorktreeEntryDir + "/index");
+		for (auto *pFile : {"index", "MalterlibBranch"})
+		{
+			CStr MainFile = MainGitDir / pFile;
+			if (CFile::fs_FileExists(MainFile))
+				CFile::fs_RenameFile(MainFile, WorktreeEntryDir / pFile);
+		}
 
 		CFile::fs_WriteStringToFile(_WorktreeSubRepoDir + "/.git", "gitdir: {}\n"_f << WorktreeEntryDir, false);
 
@@ -879,6 +885,22 @@ namespace NMib::NBuildSystem::NRepository
 		CStr Branch;
 		(CStr::CParse("ref: refs/heads/{}") >> Branch).f_Parse(HeadRef);
 		return Branch;
+	}
+
+	// _DataDir is the worktree-specific Git directory.
+	CStr fg_GetRecordedBranch(CStr const &_DataDir)
+	{
+		CStr RecordFile = _DataDir / "MalterlibBranch";
+		if (!CFile::fs_FileExists(RecordFile, EFileAttrib_File))
+			return {};
+
+		return CFile::fs_ReadStringFromFile(RecordFile, true).f_Trim();
+	}
+
+	void fg_RecordBranch(CStr const &_DataDir, CStr const &_Branch)
+	{
+		if (fg_GetRecordedBranch(_DataDir) != _Branch)
+			CFile::fs_WriteStringToFile(_DataDir / "MalterlibBranch", _Branch + "\n", false);
 	}
 
 	void fg_DetectGitBranchInfo(CStr const &_DataDir, CStr const &_CommonDir, CStr &o_Branch, CStr &o_DefaultBranch)
