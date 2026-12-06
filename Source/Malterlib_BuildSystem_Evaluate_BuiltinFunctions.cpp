@@ -30,6 +30,11 @@ namespace NMib::NBuildSystem
 		fp_RegisterBuiltinFunctions_String();
 	}
 
+	CStr CBuildSystem::fp_BuiltinFunction_ExpandPath(CEvalPropertyValueContext const &_Context, CStr const &_Path) const
+	{
+		return mp_pGeneratorInterface->f_GetExpandedPath(_Path, CFile::fs_GetPath(_Context.m_Position.m_File));
+	}
+
 	CBuildSystemSyntax::CFunctionParameter::EParamType g_Optional = CBuildSystemSyntax::CFunctionParameter::EParamType_Optional;
 	CBuildSystemSyntax::CFunctionParameter::EParamType g_Ellipsis = CBuildSystemSyntax::CFunctionParameter::EParamType_Ellipsis;
 

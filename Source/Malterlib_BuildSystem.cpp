@@ -198,7 +198,11 @@ namespace NMib::NBuildSystem
 	void CBuildSystem::f_AddSourceFile(CStr const &_File, TCSharedPointer<CHashDigest_SHA256> &&_pDigest) const
 	{
 		DMibLock(mp_SourceFilesLock);
-		mp_SourceFiles[_File] = fg_Move(_pDigest);
+		auto &pDigest = mp_SourceFiles[_File];
+
+		// Preserve the digest so changes that keep the file's modification time still trigger regeneration.
+		if (_pDigest)
+			pDigest = fg_Move(_pDigest);
 	}
 
 	bool CBuildSystem::f_AddGeneratedFile(CStr const &_File, CStr const &_Data, CStr const &_Workspace, bool &_bWasCreated, EGeneratedFileFlag _Flags) const

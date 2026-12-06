@@ -1156,6 +1156,7 @@ namespace NMib::NBuildSystem
 
 		void fp_RegisterBuiltinVariables();
 
+		NStr::CStr fp_BuiltinFunction_ExpandPath(CEvalPropertyValueContext const &_Context, NStr::CStr const &_Path) const;
 		auto fp_BuiltinFunction_FindFiles(CEvalPropertyValueContext &_Context, NContainer::TCVector<NEncoding::CEJsonSorted> &&_Params, EFindFilesFunctionType _Function) const
 			-> NEncoding::CEJsonSorted
 		;

@@ -9,7 +9,7 @@ namespace NMib::NBuildSystem
 	auto CBuildSystem::fp_BuiltinFunction_FindFiles(CEvalPropertyValueContext &_Context, NContainer::TCVector<NEncoding::CEJsonSorted> &&_Params, EFindFilesFunctionType _Function) const
 		-> NEncoding::CEJsonSorted
 	{
-		CStr WholePath = mp_pGeneratorInterface->f_GetExpandedPath(_Params[0].f_String(), CFile::fs_GetPath(_Context.m_Position.m_File));
+		CStr WholePath = fp_BuiltinFunction_ExpandPath(_Context, _Params[0].f_String());
 		WholePath = WholePath / _Params[1].f_String();
 
 		CFindOptions FindOptions(WholePath);
@@ -125,7 +125,7 @@ namespace NMib::NBuildSystem
 							fg_FunctionType(g_String, fg_FunctionParam(g_String, gc_ConstString__FileName), fg_FunctionParam(fg_Optional(g_Boolean), gc_ConstString__bByDigest, g_Optional))
 							, [](CBuildSystem const &_This, CBuildSystem::CEvalPropertyValueContext &_Context, TCVector<CEJsonSorted> &&_Params) -> CEJsonSorted
 							{
-								CStr FileName = _Params[0].f_String();
+								CStr FileName = _This.fp_BuiltinFunction_ExpandPath(_Context, _Params[0].f_String());
 
 								bool bByDigest = false;
 								if (_Params.f_GetLen() > 1 && _Params[1].f_IsValid())
@@ -157,7 +157,7 @@ namespace NMib::NBuildSystem
 							fg_FunctionType(g_Boolean, fg_FunctionParam(g_String, gc_ConstString__FileName))
 							, [](CBuildSystem const &_This, CBuildSystem::CEvalPropertyValueContext &_Context, TCVector<CEJsonSorted> &&_Params) -> CEJsonSorted
 							{
-								return _This.mp_FindCache.f_FileExists(_Params[0].f_String(), EFileAttrib_File);
+								return _This.mp_FindCache.f_FileExists(_This.fp_BuiltinFunction_ExpandPath(_Context, _Params[0].f_String()), EFileAttrib_File);
 							}
 							, DMibBuildSystemFilePosition
 						}
@@ -170,7 +170,7 @@ namespace NMib::NBuildSystem
 							fg_FunctionType(g_Boolean, fg_FunctionParam(g_String, gc_ConstString__FileName))
 							, [](CBuildSystem const &_This, CBuildSystem::CEvalPropertyValueContext &_Context, TCVector<CEJsonSorted> &&_Params) -> CEJsonSorted
 							{
-								return _This.mp_FindCache.f_FileExists(_Params[0].f_String(), EFileAttrib_Link);
+								return _This.mp_FindCache.f_FileExists(_This.fp_BuiltinFunction_ExpandPath(_Context, _Params[0].f_String()), EFileAttrib_Link);
 							}
 							, DMibBuildSystemFilePosition
 						}
@@ -183,7 +183,7 @@ namespace NMib::NBuildSystem
 							fg_FunctionType(g_String, fg_FunctionParam(g_String, gc_ConstString__FileName))
 							, [](CBuildSystem const &_This, CBuildSystem::CEvalPropertyValueContext &_Context, TCVector<CEJsonSorted> &&_Params) -> CEJsonSorted
 							{
-								CStr FileName = _Params[0].f_String();
+								CStr FileName = _This.fp_BuiltinFunction_ExpandPath(_Context, _Params[0].f_String());
 
 								// Generation checks the target's modification time through the link.
 								_This.f_AddSourceFile(FileName, nullptr);
@@ -201,7 +201,7 @@ namespace NMib::NBuildSystem
 							fg_FunctionType(g_Boolean, fg_FunctionParam(g_String, gc_ConstString__FileName))
 							, [](CBuildSystem const &_This, CBuildSystem::CEvalPropertyValueContext &_Context, TCVector<CEJsonSorted> &&_Params) -> CEJsonSorted
 							{
-								return _This.mp_FindCache.f_FileExists(_Params[0].f_String(), EFileAttrib_Directory);
+								return _This.mp_FindCache.f_FileExists(_This.fp_BuiltinFunction_ExpandPath(_Context, _Params[0].f_String()), EFileAttrib_Directory);
 							}
 							, DMibBuildSystemFilePosition
 						}
@@ -214,7 +214,7 @@ namespace NMib::NBuildSystem
 							fg_FunctionType(g_Boolean, fg_FunctionParam(g_String, gc_ConstString__FileName))
 							, [](CBuildSystem const &_This, CBuildSystem::CEvalPropertyValueContext &_Context, TCVector<CEJsonSorted> &&_Params) -> CEJsonSorted
 							{
-								return _This.mp_FindCache.f_FileExists(_Params[0].f_String(), EFileAttrib_Directory | EFileAttrib_File);
+								return _This.mp_FindCache.f_FileExists(_This.fp_BuiltinFunction_ExpandPath(_Context, _Params[0].f_String()), EFileAttrib_Directory | EFileAttrib_File);
 							}
 							, DMibBuildSystemFilePosition
 						}

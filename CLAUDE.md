@@ -255,6 +255,11 @@ The DSL provides numerous built-in functions for path manipulation, string opera
 - `FindFilesRecursiveIn(path, wildcard, excludeWildcards?)` - Find files recursively
 - `FindDirectoriesRecursiveIn(path, wildcard, excludeWildcards?)` - Find directories recursively
 
+`ReadFile`, the existence checks, `ResolveSymbolicLink` and the directory searches resolve relative paths from the
+directory of the file containing the expression.
+
+`ExecuteCommand` runs in MTool's working directory and requires absolute paths for its state file and inputs.
+
 ## Generator System
 
 ### Supported Generators

@@ -109,6 +109,22 @@ namespace NMib::NBuildSystem
 								TCVector<CStr> FunctionParams = _Params[3].f_StringArray();
 								TCVector<CStr> Inputs = _Params[1].f_StringArray();
 
+								auto fCheckAbsolute = [&](CStr const &_Path)
+									{
+										if (CFile::fs_IsPathAbsolute(_Path))
+											return;
+
+										fs_ThrowError(_Context, "ExecuteCommand needs absolute paths for its state file and inputs. '{}' is relative."_f << _Path);
+									}
+								;
+
+								fCheckAbsolute(GenerateStateFile);
+								for (auto const &Input : Inputs)
+								{
+									if (Input != c_ByDigest)
+										fCheckAbsolute(Input);
+								}
+
 								CExecuteCommand *pExecuteCommand = nullptr;
 								{
 									DMibLock(_This.mp_ExecuteCommandsLock);
