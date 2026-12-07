@@ -153,7 +153,16 @@ namespace
 			CEJsonSorted m_BuildSystemData;
 		};
 
-		CEJsonSorted fp_Generate(CStr const &_TestName, TCOptional<TCMap<CStr, CStr>> const &_Environment, bool _bFresh = true, bool *o_pChanged = nullptr);
+		auto fp_Generate
+			(
+				CStr const &_TestName
+				, TCOptional<TCMap<CStr, CStr>> const &_Environment
+				, bool _bFresh = true
+				, bool *o_pChanged = nullptr
+				, TCOptional<CStr> const &_UserSettings = {}
+			)
+			-> CEJsonSorted
+		;
 
 		CTestGenerate fp_TestGenerate(CStr const &_TestName, TCOptional<TCMap<CStr, CStr>> const &_Environment = {});
 
@@ -540,6 +549,142 @@ namespace
 			fCheckGenerate("SetChanged", OtherShelfEnvironment, false, true, "Value - 168700");
 			fCheckGenerate("Removed", {}, false, true, "Value");
 		};
+		DMibTestSuite("ImportUserSettings")
+		{
+			CStr TestName = "ImportUserSettings";
+			CStr OutputDirectory = CFile::fs_GetProgramDirectory() / "BuildSystemTestsOutput" / TestName;
+
+			fg_TestAddCleanupPath(CFile::fs_GetProgramDirectory() / "BuildSystemTests" / TestName);
+			fg_TestAddCleanupPath(OutputDirectory);
+
+			auto fGenerateWithUserSettings = [&](TCMap<CStr, CStr> const &_Environment, CStr const &_UserSettings, bool _bFresh = true, bool *o_pChanged = nullptr)
+				{
+					fp_Generate(TestName, _Environment, _bFresh, o_pChanged, _UserSettings);
+					return CFile::fs_ReadStringFromFile(OutputDirectory / "TestGenerateFile.txt");
+				}
+			;
+			auto fGenerate = [&](TCMap<CStr, CStr> const &_Environment, CStr const &_Properties)
+				{
+					return fGenerateWithUserSettings(_Environment, "Property\n{\n" + _Properties + "}\n");
+				}
+			;
+			auto fGenerateError = [&](CStr const &_Properties)
+				{
+					CStr Error;
+					try
+					{
+						fGenerate({}, _Properties);
+					}
+					catch (NException::CException const &_Exception)
+					{
+						Error = _Exception.f_GetErrorStr();
+					}
+
+					return Error;
+				}
+			;
+
+			{
+				DMibTestPath("Unset");
+				DMibExpect(fGenerate({}, ""), ==, "Generate File Contents:\n");
+			}
+			{
+				DMibTestPath("UserSettings");
+				CStr Contents = fGenerate({}, "\tTestEnableBool true\n\tTestEnableString \"true\"\n\tTestSetting \"Include\"\n");
+				DMibExpect(Contents, ==, "Generate File Contents:\nBool\nString\nSetting\n");
+			}
+			{
+				DMibTestPath("LaterAssignmentWins");
+				DMibExpect(fGenerate({}, "\tTestEnableBool true\n\tTestEnableBool false\n"), ==, "Generate File Contents:\n");
+			}
+			{
+				DMibTestPath("EnvironmentOverrides");
+				CStr Contents = fGenerate({{"TestEnableBool", "false"}}, "\tTestEnableBool true\n\tTestEnableString \"true\"\n");
+				DMibExpect(Contents, ==, "Generate File Contents:\nString\n");
+			}
+			{
+				DMibTestPath("Conditional");
+				CStr Error = fGenerateError("\tTestEnableBool true\n\t{\n\t\t!!Configuration \"Debug\"\n\t}\n");
+				DMibExpect(Error.f_Find("'TestEnableBool' has an unsupported assignment for this Import condition"), >=, 0)(ETestFlag_Aggregated);
+				DMibExpect(Error.f_Find(CStr(CStr::CFormat(DMibPFileLineColumnFormat " Assigned here") << (OutputDirectory / "UserSettings.MSettings") << 3 << 17)), >=, 0)
+					(ETestFlag_Aggregated)
+				;
+			}
+			{
+				DMibTestPath("Null");
+				CStr Error = fGenerateError("\tTestEnableString null\n");
+				DMibExpect(Error.f_Find("'TestEnableString' has an unsupported assignment"), >=, 0)(ETestFlag_Aggregated);
+			}
+			{
+				DMibTestPath("NotConstant");
+				CStr Error = fGenerateError("\tTestSetting `@(TestEnableString)`\n");
+				DMibExpect(Error.f_Find("'TestSetting' has an unsupported assignment for this Include condition"), >=, 0)(ETestFlag_Aggregated);
+				DMibExpect(Error.f_Find(CStr(CStr::CFormat(DMibPFileLineColumnFormat " Assigned here") << (OutputDirectory / "UserSettings.MSettings") << 3 << 14)), >=, 0)
+					(ETestFlag_Aggregated)
+				;
+			}
+			{
+				DMibTestPath("UnreadSettingNotChecked");
+				DMibExpect(fGenerate({}, "\tImportString =+ \"User\\n\"\n"), ==, "Generate File Contents:\nUser\n");
+			}
+			{
+				DMibTestPath("EnvironmentUndefined");
+				DMibExpect(fGenerate({{"TestEnableBool", "undefined"}}, "\tTestEnableBool true\n"), ==, "Generate File Contents:\nBool\n");
+			}
+			{
+				DMibTestPath("ObjectWithUndefined");
+				DMibExpect(fGenerate({}, "\tTestObject {Value: undefined}\n"), ==, "Generate File Contents:\n");
+			}
+			{
+				DMibTestPath("Ordering");
+				DMibExpect(fGenerate({}, "\tTestOrder \"c\"\n"), ==, "Generate File Contents:\nOrder\n");
+			}
+			{
+				DMibTestPath("Undefined");
+				DMibExpect(fGenerate({}, "\tTestEnableBool true\n\tTestEnableBool undefined\n"), ==, "Generate File Contents:\n");
+			}
+			{
+				DMibTestPath("ImportedByUserSettings");
+				CStr UserSettings = "Import \"../../BuildSystemTests/ImportUserSettings/UserSettingsImport.MSettings\"\n";
+				DMibExpect(fGenerateWithUserSettings({}, UserSettings), ==, "Generate File Contents:\nBool\n");
+			}
+			{
+				DMibTestPath("UnreachedNotEvaluated");
+				DMibExpect(fGenerate({}, "\tTestEnableString \"true\"\n"), ==, "Generate File Contents:\nString\n");
+			}
+			{
+				DMibTestPath("EnvironmentChangeRegenerates");
+				DMibExpect(fGenerate({}, "\tTestEnableBool true\n"), ==, "Generate File Contents:\nBool\n");
+
+				bool bChanged = false;
+				CStr Contents = fGenerateWithUserSettings({{"TestEnableBool", "false"}}, "Property\n{\n\tTestEnableBool true\n}\n", false, &bChanged);
+				DMibExpectTrue(bChanged);
+				DMibExpect(Contents, ==, "Generate File Contents:\n");
+			}
+			{
+				DMibTestPath("EvaluationDisagrees");
+				CStr Error = fGenerateError("\tTestOverrideSetting true\n");
+				DMibExpect(Error.f_Find("Include 'Setting.MHeader' was skipped during preprocessing. In "), >=, 0)(ETestFlag_Aggregated);
+				DMibExpect(Error.f_Find("the same condition gives true using root properties (TestSetting = \"Include\")"), >=, 0)(ETestFlag_Aggregated);
+			}
+			{
+				DMibTestPath("ComputedPathDisagrees");
+				CStr Error = fGenerateError("\tTestComputedEnable true\n");
+				DMibExpect(Error.f_Find("MakeAbsolute()' was skipped during preprocessing"), >=, 0)(ETestFlag_Aggregated)(Error);
+				DMibExpect(Error.f_Find("TestComputed = \"On\""), >=, 0)(ETestFlag_Aggregated);
+			}
+			{
+				DMibTestPath("NullDisagrees");
+				CStr Error = fGenerateError("\tTestNullEnable true\n");
+				DMibExpect(Error.f_Find("Include 'Null.MHeader' was skipped during preprocessing"), >=, 0)(ETestFlag_Aggregated)(Error);
+			}
+			{
+				DMibTestPath("DynamicImportDisagrees");
+				CStr Error = fGenerateError("\tTestDynamicEnable true\n");
+				DMibExpect(Error.f_Find("Include 'DynamicSetting.MHeader' was skipped during preprocessing"), >=, 0)(ETestFlag_Aggregated);
+				DMibExpect(Error.f_Find("TestDynamic = \"On\""), >=, 0)(ETestFlag_Aggregated);
+			}
+		};
 		DMibTestSuite("DynamicString")
 		{
 			auto TestGenerate = fp_TestGenerate("DynamicString");
@@ -596,8 +741,10 @@ namespace
 		};
 	}
 
-	// A non-fresh generate reuses the previous output and source files so dependency checks see only the changes made by the test
-	CEJsonSorted CGenerate_Tests::fp_Generate(CStr const &_TestName, TCOptional<TCMap<CStr, CStr>> const &_Environment, bool _bFresh, bool *o_pChanged)
+	// With _bFresh false, reuse the previous files so the dependency check sees only changes made by the test.
+	// Read only settings supplied by the test so the user's settings cannot affect the result.
+	auto CGenerate_Tests::fp_Generate(CStr const &_TestName, TCOptional<TCMap<CStr, CStr>> const &_Environment, bool _bFresh, bool *o_pChanged, TCOptional<CStr> const &_UserSettings)
+		-> CEJsonSorted
 	{
 		CStr TempDirectory = CFile::fs_GetProgramDirectory() / "BuildSystemTests" / _TestName;
 		CStr OutputDirectory = CFile::fs_GetProgramDirectory() / "BuildSystemTestsOutput" / _TestName;
@@ -631,7 +778,19 @@ namespace
 		if (_Environment)
 			GenerateSettings.m_Environment = *_Environment;
 
-		GenerateSettings.m_GenerationFlags |= EGenerationFlag_AbsoluteFilePaths | EGenerationFlag_SingleThreaded | EGenerationFlag_DisableUserSettings;
+		GenerateSettings.m_GenerationFlags |= EGenerationFlag_AbsoluteFilePaths | EGenerationFlag_SingleThreaded;
+
+		if (_UserSettings)
+		{
+			// A write can trigger regeneration even when the settings are identical.
+			CStr UserSettingsFile = OutputDirectory / "UserSettings.MSettings";
+			if (!CFile::fs_FileExists(UserSettingsFile) || CFile::fs_ReadStringFromFile(UserSettingsFile, true) != *_UserSettings)
+				CFile::fs_WriteStringToFile(UserSettingsFile, *_UserSettings, false);
+
+			GenerateSettings.m_Environment["MalterlibDisableGlobalUserSettings"] = "true";
+		}
+		else
+			GenerateSettings.m_GenerationFlags |= EGenerationFlag_DisableUserSettings;
 
 		GenerateOptions.m_DetailedPositions = EDetailedPositions_Enable;
 		GenerateOptions.m_bDetailedValues = true;

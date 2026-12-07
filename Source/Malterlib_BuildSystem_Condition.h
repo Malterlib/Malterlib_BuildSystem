@@ -28,11 +28,17 @@ namespace NMib::NBuildSystem
 
 	struct CCondition
 	{
+		using FGetSimpleEvalValue = NFunction::TCFunction<NStorage::TCOptional<NStr::CStr> (NStr::CStr const &_Name)>;
+
 		bool f_NeedPerFile() const;
 		static bool fs_TryParseCondition(CBuildSystemRegistry const &_Registry, CCondition &_ParentCondition, bool _bRoot = true);
 		static void fs_ParseCondition(CBuildSystemRegistry const &_Registry, CCondition &_ParentCondition, bool _bRoot = true);
+		static NStorage::TCOptional<NStr::CStr> fs_SimpleEvalValue(NEncoding::CEJsonSorted const &_Value);
 		bool f_SimpleEval(NContainer::TCMap<NStr::CStr, NStr::CStr> const &_Values) const;
+		bool f_SimpleEval(FGetSimpleEvalValue const &_fGetValue) const;
+		void f_GetSimpleEvalNames(NContainer::TCSet<NStr::CStr> &o_Names) const;
 		bool f_IsCompare() const;
+		bool f_IsEqualityCompare() const;
 		bool f_IsDefault() const;
 
 		static NStr::CStr const &fs_ConditionTypeToStr(EConditionType _Type);

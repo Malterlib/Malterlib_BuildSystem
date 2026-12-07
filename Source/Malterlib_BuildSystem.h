@@ -32,6 +32,7 @@ namespace NMib::NBuildSystem
 #include "Malterlib_BuildSystem_Syntax.h"
 #include "Malterlib_BuildSystem_ParallelForEach.h"
 #include "Malterlib_BuildSystem_ValuePotentiallyByRef.h"
+#include "Malterlib_BuildSystem_Preprocessor.h"
 
 namespace NMib::NBuildSystem
 {
@@ -1136,6 +1137,9 @@ namespace NMib::NBuildSystem
 		NConcurrency::TCUnsafeFuture<ERetry> fp_HandleRepositories(NContainer::TCMap<CPropertyKey, NEncoding::CEJsonSorted> const &_Values);
 		void fp_SetBaseBranch(NStr::CStr const &_Branch, NStr::CStr const &_BaseBranch);
 		void fp_CheckStrictUserSettings();
+		void fp_AddUserSettingsPreprocessorValues(CBuildSystemRegistry &_Registry);
+		void fp_CheckPreprocessorDecisions(CEntity &_RootEntity, CConfiguration const &_Configuration) const;
+		void fp_UsePreprocessorConditionNames(NContainer::TCVector<CBuildSystemPreprocessorDecision> const &_Decisions) const;
 		bool fp_LfsDedupEnabled();
 		NConcurrency::TCUnsafeFuture<ERetry> fp_BranchRootRepo(CGenerateEphemeralState &_GenerateState, NStorage::TCOptional<NStr::CStr> const &_Branch, ERepoBranchFlag _Flags);
 		NConcurrency::TCUnsafeFuture<ERetry> fp_ForceBranchRepos(CRepoFilter const &_Filter, NStorage::TCOptional<NStr::CStr> const &_Branch, ERepoBranchFlag _Flags);
@@ -1253,6 +1257,8 @@ namespace NMib::NBuildSystem
 
 		CSystemEnvironment mp_SaveEnvironment;
 		CSystemEnvironment mp_Environment;
+		CBuildSystemPreprocessorValues mp_PreprocessorValues;
+		NContainer::TCVector<CBuildSystemPreprocessorDecision> mp_PreprocessorDecisions;
 		NStr::CStr mp_GenerateWorkspace;
 		mutable NAtomic::TCAtomic<bool> mp_bFileChanged;
 

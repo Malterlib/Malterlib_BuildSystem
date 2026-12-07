@@ -1,13 +1,32 @@
 // Copyright © Unbroken AB
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+#pragma once
+
 #include <Mib/Core/Core>
 #include <Mib/BuildSystem/Registry>
 
 #include "Malterlib_BuildSystem_Find.h"
+#include "Malterlib_BuildSystem_Condition.h"
 
 namespace NMib::NBuildSystem
 {
+	struct CBuildSystemPreprocessorValues
+	{
+		NContainer::TCMap<NStr::CStr, NStr::CStr> m_Values;
+		NContainer::TCMap<NStr::CStr, CFilePosition> m_Unresolvable; // Positions of unsupported user settings assignments
+		NContainer::TCSet<NStr::CStr> m_External;                    // Generator and environment values take precedence over user settings
+	};
+
+	struct CBuildSystemPreprocessorDecision
+	{
+		CCondition m_Condition;
+		CFilePosition m_Position;
+		NStr::CStr m_File;
+		bool m_bImport = false;
+		bool m_bIncluded = false;
+	};
+
 	struct CBuildSystemPreprocessor
 	{
 		CBuildSystemPreprocessor
@@ -15,8 +34,9 @@ namespace NMib::NBuildSystem
 				CBuildSystemRegistry &_ResultRegistry
 				, NContainer::TCMap<NStr::CStr, NStorage::TCSharedPointer<NCryptography::CHashDigest_SHA256>> &_SourceFiles
 				, CFindCache const &_FindCache
-				, NContainer::TCMap<NStr::CStr, NStr::CStr> const &_Environment
+				, CBuildSystemPreprocessorValues const &_Values
 				, CStringCache &_StringCache
+				, NContainer::TCVector<CBuildSystemPreprocessorDecision> *o_pDecisions = nullptr
 			)
 		;
 
@@ -38,7 +58,8 @@ namespace NMib::NBuildSystem
 		NContainer::TCMap<NStr::CStr, NStorage::TCSharedPointer<NCryptography::CHashDigest_SHA256>> &mp_SourceFiles;
 		CFindCache const &mp_FindCache;
 		CStringCache &mp_StringCache;
-		NContainer::TCMap<NStr::CStr, NStr::CStr> const &mp_Environment;
+		CBuildSystemPreprocessorValues const &mp_Values;
+		NContainer::TCVector<CBuildSystemPreprocessorDecision> *mp_pDecisions = nullptr;
 		NStr::CStr mp_FileLocation;
 	};
 }

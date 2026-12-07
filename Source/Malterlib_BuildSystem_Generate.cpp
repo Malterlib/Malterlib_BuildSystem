@@ -374,7 +374,19 @@ namespace NMib::NBuildSystem
 
 		_GenerateState.m_GeneratorValues = _GenerateState.m_pGenerator->f_GetValues(*this, _GenerateState.m_OutputDir);
 
-		TCMap<CStr, CStr> PreprocessorEnvironment = mp_Environment;
+		mp_PreprocessorValues = {};
+		mp_PreprocessorDecisions.f_Clear();
+		// Match root evaluation by treating undefined as unset and the sentinel as the literal string "undefined".
+		for (auto iVariable = mp_Environment.f_GetIterator(); iVariable; ++iVariable)
+		{
+			if (*iVariable == gc_ConstString_undefined.m_String)
+				continue;
+
+			if (*iVariable == gc_ConstString_3FFADB4E_9D9D_4CD7_8FA8_539C6ABF79BA.m_String)
+				mp_PreprocessorValues.m_Values[iVariable.f_GetKey()] = gc_ConstString_undefined.m_String;
+			else
+				mp_PreprocessorValues.m_Values[iVariable.f_GetKey()] = *iVariable;
+		}
 		for (auto &Value : _GenerateState.m_GeneratorValues)
 		{
 			auto &Key = _GenerateState.m_GeneratorValues.fs_GetKey(Value);
@@ -390,10 +402,14 @@ namespace NMib::NBuildSystem
 			case EEJsonType_Boolean:
 			case EEJsonType_Object:
 			case EEJsonType_Array:
-				PreprocessorEnvironment(Key.m_Name, Value.f_AsString());
-			default: continue;
+				mp_PreprocessorValues.m_Values[Key.m_Name] = Value.f_AsString();
+				break;
+			default: break;
 			}
 		}
+
+		for (auto &Value : mp_PreprocessorValues.m_Values)
+			mp_PreprocessorValues.m_External[mp_PreprocessorValues.m_Values.fs_GetKey(Value)];
 
 		{
 			_GenerateState.m_pLocalGeneratorInterface = fg_Construct<CLocalGeneratorInteface>(_GenerateState.m_OutputDir);
@@ -414,28 +430,42 @@ namespace NMib::NBuildSystem
 				{
 					if (!mp_bDisableGlobalUserSettings && CFile::fs_FileExists(UserSettingsFileNameGlobal))
 					{
-						CBuildSystemPreprocessor Preprocessor(mp_UserSettingsGlobal.m_Registry, mp_SourceFiles, mp_FindCache, PreprocessorEnvironment, mp_StringCache);
+						CBuildSystemPreprocessor Preprocessor
+							(
+								mp_UserSettingsGlobal.m_Registry
+								, mp_SourceFiles
+								, mp_FindCache
+								, mp_PreprocessorValues
+								, mp_StringCache
+								, &mp_PreprocessorDecisions
+							)
+						;
 						Preprocessor.f_ReadFile(UserSettingsFileNameGlobal);
 						mp_Registry = mp_UserSettingsGlobal.m_Registry;
+						fp_AddUserSettingsPreprocessorValues(mp_UserSettingsGlobal.m_Registry);
 					}
 					if (CFile::fs_FileExists(UserSettingsFileNameLocal))
 					{
-						// Once to get only local registry
+						// Copy the source file set so this pass doesn't mark imports as already read for the merge below.
 						{
-							CBuildSystemPreprocessor Preprocessor(mp_UserSettingsLocal.m_Registry, mp_SourceFiles, mp_FindCache, PreprocessorEnvironment, mp_StringCache);
+							auto SourceFiles = mp_SourceFiles;
+							CBuildSystemPreprocessor Preprocessor(mp_UserSettingsLocal.m_Registry, SourceFiles, mp_FindCache, mp_PreprocessorValues, mp_StringCache);
 							Preprocessor.f_ReadFile(UserSettingsFileNameLocal);
 						}
 						// Once to merge with global settings
 						{
-							CBuildSystemPreprocessor Preprocessor(mp_Registry, mp_SourceFiles, mp_FindCache, PreprocessorEnvironment, mp_StringCache);
+							CBuildSystemPreprocessor Preprocessor(mp_Registry, mp_SourceFiles, mp_FindCache, mp_PreprocessorValues, mp_StringCache, &mp_PreprocessorDecisions);
 							Preprocessor.f_ReadFile(UserSettingsFileNameLocal);
 						}
+						fp_AddUserSettingsPreprocessorValues(mp_UserSettingsLocal.m_Registry);
 					}
 				}
 				{
-					CBuildSystemPreprocessor Preprocessor(mp_Registry, mp_SourceFiles, mp_FindCache, PreprocessorEnvironment, mp_StringCache);
+					CBuildSystemPreprocessor Preprocessor(mp_Registry, mp_SourceFiles, mp_FindCache, mp_PreprocessorValues, mp_StringCache, &mp_PreprocessorDecisions);
 					Preprocessor.f_ReadFile(GenerateSettings.m_SourceFile);
 				}
+
+				fp_UsePreprocessorConditionNames(mp_PreprocessorDecisions);
 				if (!_GenerateState.m_bDisableUserSettings)
 				{
 					mp_SourceFiles[UserSettingsFileNameLocal];
@@ -549,6 +579,138 @@ namespace NMib::NBuildSystem
 
 		if (!Undeclared.f_IsEmpty())
 			DMibError("MalterlibStrictUserSettings is set, and {} sets undeclared properties:\n{}"_f << mp_UserSettingsFileLocal << CStr::fs_Join(Undeclared, "\n"));
+	}
+
+	void CBuildSystem::fp_AddUserSettingsPreprocessorValues(CBuildSystemRegistry &_Registry)
+	{
+		CEntity RootEntity(nullptr);
+		TCMap<CStr, CConfigurationType> Configurations;
+		fp_ParseData(RootEntity, _Registry, &Configurations);
+
+		auto &RootData = RootEntity.f_Data();
+		for (auto &Properties : RootData.m_Properties)
+		{
+			auto &PropertyKey = RootData.m_Properties.fs_GetKey(Properties);
+			if (PropertyKey.f_GetType() != EPropertyType_Property || mp_PreprocessorValues.m_External.f_FindEqual(PropertyKey.m_Name))
+				continue;
+
+			for (auto &Property : Properties)
+			{
+				auto &PropertyValue = Property.m_Value.m_Value;
+				bool bConstant = (!Property.m_pCondition || Property.m_pCondition->f_IsDefault()) && Property.m_Value.m_Accessors.f_IsEmpty();
+				if (bConstant && (!PropertyValue.f_IsValid() || (PropertyValue.f_IsConstant() && !PropertyValue.f_Constant().f_IsValid())))
+				{
+					// An unconditional undefined assignment also clears an earlier unsupported assignment.
+					mp_PreprocessorValues.m_Values.f_Remove(PropertyKey.m_Name);
+					mp_PreprocessorValues.m_Unresolvable.f_Remove(PropertyKey.m_Name);
+					continue;
+				}
+
+				TCOptional<CStr> Value;
+				if (bConstant && PropertyValue.f_IsConstant())
+					Value = CCondition::fs_SimpleEvalValue(PropertyValue.f_Constant());
+
+				if (Value)
+				{
+					mp_PreprocessorValues.m_Values[PropertyKey.m_Name] = fg_Move(*Value);
+					mp_PreprocessorValues.m_Unresolvable.f_Remove(PropertyKey.m_Name);
+				}
+				else
+				{
+					mp_PreprocessorValues.m_Values.f_Remove(PropertyKey.m_Name);
+					mp_PreprocessorValues.m_Unresolvable[PropertyKey.m_Name] = Property.m_Position;
+				}
+			}
+		}
+	}
+
+	// Every configuration must agree with the decisions made when reading the main build system and user settings.
+	void CBuildSystem::fp_CheckPreprocessorDecisions(CEntity &_RootEntity, CConfiguration const &_Configuration) const
+	{
+		if (mp_PreprocessorDecisions.f_IsEmpty())
+			return;
+
+		// Recompute values that %Import may have changed. Keep the root's external values in the cache so lookups return
+		// them as supplied, including environment strings and undefined tuple values.
+		CEvaluatedProperties EvaluatedProperties;
+		for (auto &Property : _RootEntity.m_EvaluatedProperties.m_Properties)
+		{
+			if (Property.f_IsExternal())
+				EvaluatedProperties.m_Properties[_RootEntity.m_EvaluatedProperties.m_Properties.fs_GetKey(Property)] = Property;
+		}
+
+		for (auto &Decision : mp_PreprocessorDecisions)
+		{
+			TCMap<CStr, TCOptional<CStr>> Values;
+
+			bool bEvaluatedIncluded = Decision.m_Condition.f_SimpleEval
+				(
+					[&](CStr const &_Name) -> TCOptional<CStr>
+					{
+						CPropertyKey PropertyKey(mp_StringCache, EPropertyType_Property, _Name);
+						CBuildSystemPropertyInfo PropertyInfo;
+						auto Value = f_EvaluateEntityPropertyNoDefault(_RootEntity, PropertyKey.f_Reference(), PropertyInfo, &EvaluatedProperties);
+						auto &EvaluatedValue = Value.f_Get();
+
+						TCOptional<CStr> ConditionValue;
+						if (EvaluatedValue.f_IsValid())
+						{
+							ConditionValue = CCondition::fs_SimpleEvalValue(EvaluatedValue);
+
+							// Keep null and containers distinct from an unset property, even if a container holds undefined values.
+							if (EvaluatedValue.f_IsNull())
+								ConditionValue = EvaluatedValue.f_AsString();
+							else if (!ConditionValue)
+								ConditionValue = EvaluatedValue.f_ToString("\t", EJsonDialectFlag_AllowUndefined);
+						}
+
+						return Values[_Name] = ConditionValue;
+					}
+				)
+			;
+
+			if (bEvaluatedIncluded == Decision.m_bIncluded)
+				continue;
+
+			TCVector<CStr> EvaluatedValues;
+			for (auto &Value : Values)
+			{
+				auto &Name = Values.fs_GetKey(Value);
+				if (Value)
+					EvaluatedValues.f_Insert("{} = {}"_f << Name << Value->f_EscapeStr());
+				else
+					EvaluatedValues.f_Insert("{} = undefined"_f << Name);
+			}
+
+			fs_ThrowError
+				(
+					Decision.m_Position
+					, "{} '{}' was {} during preprocessing. In {}, the same condition gives {} using root properties ({}). "
+					"Generation repeats the preprocessor's text comparisons for decisions from the main build system, user settings and "
+					"files they read through ordinary Import and Include. Preprocessing starts with generator values and the generation "
+					"environment. It collects plain, unconditional assignments of string, number or boolean literals to root-level Property keys "
+					"after each complete settings read, first global and then local."_f
+					<< (Decision.m_bImport ? "Import" : "Include")
+					<< Decision.m_File
+					<< (Decision.m_bIncluded ? "selected" : "skipped")
+					<< _Configuration.f_GetFullName()
+					<< (bEvaluatedIncluded ? "true" : "false")
+					<< CStr::fs_Join(EvaluatedValues, ", ")
+				)
+			;
+		}
+	}
+
+	// Track even unset variables so adding one can trigger regeneration.
+	void CBuildSystem::fp_UsePreprocessorConditionNames(TCVector<CBuildSystemPreprocessorDecision> const &_Decisions) const
+	{
+		for (auto &Decision : _Decisions)
+		{
+			TCSet<CStr> Names;
+			Decision.m_Condition.f_GetSimpleEvalNames(Names);
+			for (auto &Name : Names)
+				fp_UsedExternal(CPropertyKey(mp_StringCache, EPropertyType_Property, Name).f_Reference());
+		}
 	}
 
 	// A generation that stops, as when it is cancelled, has written files that no saved state lists, so the next generation

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include "Malterlib_BuildSystem_Preprocessor.h"
+#include "Malterlib_BuildSystem.h"
 #include "Malterlib_BuildSystem_Condition.h"
 
 namespace NMib::NBuildSystem
@@ -11,14 +12,16 @@ namespace NMib::NBuildSystem
 			CBuildSystemRegistry &_ResultRegistry
 			, TCMap<CStr, TCSharedPointer<CHashDigest_SHA256>> &_SourceFiles
 			, CFindCache const &_FindCache
-			, TCMap<CStr, CStr> const &_Environment
+			, CBuildSystemPreprocessorValues const &_Values
 			, CStringCache &_StringCache
+			, TCVector<CBuildSystemPreprocessorDecision> *o_pDecisions
 		)
 		: mp_ResultRegistry(_ResultRegistry)
 		, mp_SourceFiles(_SourceFiles)
 		, mp_FindCache(_FindCache)
-		, mp_Environment(_Environment)
 		, mp_StringCache(_StringCache)
+		, mp_Values(_Values)
+		, mp_pDecisions(o_pDecisions)
 	{
 	}
 
@@ -107,10 +110,52 @@ namespace NMib::NBuildSystem
 					if (_Registry.f_HasChildren())
 					{
 						CCondition Condition;
-						for (auto &Child : _Registry.f_GetChildren())
-							CCondition::fs_ParseCondition(Child, Condition);
-						if (!Condition.f_SimpleEval(mp_Environment))
-							bDoInclude = false;
+						for (auto iChild = _Registry.f_GetChildIterator(); iChild; ++iChild)
+							CCondition::fs_ParseCondition(*iChild, Condition);
+
+						bDoInclude = Condition.f_SimpleEval
+							(
+								[&](CStr const &_Name) -> TCOptional<CStr>
+								{
+									if (auto *pUnresolvable = mp_Values.m_Unresolvable.f_FindEqual(_Name))
+									{
+										CBuildSystem::fs_ThrowError
+											(
+												CFilePosition(_Registry)
+												, "'{}' has an unsupported assignment for this {} condition. "
+												"In user settings, assign a string, number or boolean literal directly and unconditionally."_f
+												<< _Name
+												<< (bImport ? "Import" : "Include")
+												, TCVector<CBuildSystemError>{{CBuildSystemUniquePositions(*pUnresolvable, "User setting"), "Assigned here"}}
+											)
+										;
+									}
+
+									if (auto *pValue = mp_Values.m_Values.f_FindEqual(_Name))
+										return *pValue;
+
+									return {};
+								}
+							)
+						;
+
+						if (mp_pDecisions)
+						{
+							auto &FileValue = _Registry.f_GetThisValue().m_Value;
+
+							mp_pDecisions->f_Insert
+								(
+									CBuildSystemPreprocessorDecision
+									{
+										.m_Condition = fg_Move(Condition)
+										, .m_Position = _Registry
+										, .m_File = FileValue.f_IsConstantString() ? FileValue.f_ConstantString() : CStr("{}"_f << FileValue)
+										, .m_bImport = bImport
+										, .m_bIncluded = bDoInclude
+									}
+								)
+							;
+						}
 					}
 					auto pParent = _Registry.f_GetParent();
 

@@ -1177,6 +1177,7 @@ namespace NMib::NBuildSystem
 					f_PopulateAllRepositories(ConfigData.m_Evaluated);
 					f_GenerateGlobalFiles(ConfigData.m_Evaluated, true);
 					f_ExpandDynamicImports(ConfigData.m_Evaluated);
+					fp_CheckPreprocessorDecisions(ConfigData.m_Evaluated.m_RootEntity, o_pConfigurations->fs_GetKey(o_pConfig));
 					f_ExpandGlobalTargetsAndWorkspaces(ConfigData.m_Evaluated);
 					f_EvalGlobalWorkspaces(ConfigData.m_Evaluated, ConfigData.m_Targets);
 					f_ExpandGlobalEntities(ConfigData.m_Evaluated);

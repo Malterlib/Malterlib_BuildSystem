@@ -191,6 +191,57 @@ The lines after a declaration document what follows it.
   home directory: it is neither read nor written, and `BuildSystem/UserSettingGlobal.MSettings` doesn't link to it. The home
   directory on macOS doesn't come from `HOME`, so tests that read user settings set it.
 
+### Import and Include Conditions
+The preprocessor expands `Import` and `Include` in the main build system and user settings before evaluation. Conditions
+in the global settings file can read generator values such as `GeneratorFamily` and the generation environment. The
+local settings file also sees global settings, and the main build system sees both. Preprocessing collects plain,
+unconditional assignments of string, number or boolean literals to root-level `Property` keys after reading the global
+settings file in full and again after reading the local settings file in full. Each read uses the same condition values
+throughout its imports and includes, so an assignment in one import is unavailable to conditions in a later import
+in the same read.
+
+With `--use-cached-environment`, generation reads `Environment.json` in the output directory. It applies entries from
+`OverrideEnvironment.json` in that directory over the cached or current environment. Both files require a JSON object
+with string values, such as `"EnableExample": "true"`.
+`MalterlibDisableGlobalUserSettings` comes from the current environment in either case.
+
+Generator values take precedence over the generation environment, set variables in that environment over user settings,
+and local assignments over global ones. An environment value of `undefined` counts as unset, so a user setting can
+supply the value.
+The environment sentinel `3FFADB4E-9D9D-4CD7-8FA8-539C6ABF79BA` supplies the literal string `undefined`. An unconditional
+`undefined` assignment in user settings clears an earlier setting.
+
+A property with no value at this stage compares as an empty string. Write the condition so an empty string gives the
+same result as the declared default. At the root of a directive's condition block, use `!!X true` for a boolean that
+defaults to `false` or `!X false` for one that defaults to `true`.
+
+Preprocessor comparisons look up the left-hand property by its bare name. For `!!Compile.X true`, preprocessing reads `X`,
+the per-configuration check reads `Property.X`, and an ordinary build condition reads `Compile.X`. Comparisons use
+text. The right operand must be a string, number or boolean literal for equality or inequality, or a string literal
+for ordering. Syntax is checked in every branch before evaluation. Short-circuiting with `|` or `&` skips the lookups
+and operand checks made during evaluation, so a non-literal `Y` in `X == Y` causes an error only if reached.
+
+For example, a project can make `Example.MHeader` conditional on a setting named `EnableExample`. Set
+`EnableExample true` in a root `Property` block in that project's `UserSettings.MSettings` to enable the import.
+
+```malterlib-build
+Import "Example.MHeader"
+{
+	!!EnableExample true
+}
+```
+
+- During preprocessing, if a condition reaches an unsupported user settings assignment such as an append or prepend,
+  the error points to the assignment.
+- Files loaded by `%Import` use the final preprocessing values, including any collected user settings, for their
+  `Import` and `Include` conditions.
+- After expanding `%Import`, generation rechecks only the decisions from the main build system and user settings,
+  including files reached from them through ordinary `Import` and `Include`. It repeats the preprocessor's text
+  comparisons with each configuration's root properties and fails if the whole condition changes whether the
+  directive is selected.
+- During evaluation, configuration tuples set root properties such as `Configuration`, overriding the other sources.
+  A condition that selects a file for `Debug` and skips it for `Release` fails the check when generating both.
+
 ### Built-in Functions
 
 The DSL provides numerous built-in functions for path manipulation, string operations, and more:

@@ -130,7 +130,8 @@ namespace NMib::NBuildSystem
 		CBuildSystemData::CImportData Import;
 
 		{
-			CBuildSystemPreprocessor Preprocessor(Import.m_Registry, _BuildSystemData.m_MutableSourceFiles, mp_FindCache, mp_Environment, mp_StringCache);
+			TCVector<CBuildSystemPreprocessorDecision> Decisions;
+			CBuildSystemPreprocessor Preprocessor(Import.m_Registry, _BuildSystemData.m_MutableSourceFiles, mp_FindCache, mp_PreprocessorValues, mp_StringCache, &Decisions);
 			for (auto &Project : Projects)
 			{
 				CStr ProjectFileName = fg_Format("{}/{}.MHeader", _Directory, Project);
@@ -155,6 +156,8 @@ namespace NMib::NBuildSystem
 					mp_SourceFiles += fg_Move(SourceFileToAdd);
 				}
 			}
+
+			fp_UsePreprocessorConditionNames(Decisions);
 		}
 
 		return Import;
@@ -2331,8 +2334,10 @@ namespace NMib::NBuildSystem
 				else
 				{
 					CBuildSystemData::CImportData Import;
-					CBuildSystemPreprocessor Preprocessor(Import.m_Registry, _BuildSystemData.m_MutableSourceFiles, mp_FindCache, mp_Environment, mp_StringCache);
+					TCVector<CBuildSystemPreprocessorDecision> Decisions;
+					CBuildSystemPreprocessor Preprocessor(Import.m_Registry, _BuildSystemData.m_MutableSourceFiles, mp_FindCache, mp_PreprocessorValues, mp_StringCache, &Decisions);
 					Preprocessor.f_ReadFile(FileName);
+					fp_UsePreprocessorConditionNames(Decisions);
 					_BuildSystemData.m_MutableSourceFiles[FileName];
 					return Import;
 				}

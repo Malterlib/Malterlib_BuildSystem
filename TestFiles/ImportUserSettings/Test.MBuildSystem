@@ -1,0 +1,129 @@
+*Configuration
+{
+	Debug "Debug Config"
+	Release "Release Config"
+}
+
+*Platform
+{
+	TestPlatform "Test platform"
+}
+
+*Architecture
+{
+	TestArch "Test architecture"
+}
+
+Property
+{
+	ImportString: string = ""
+	TestEnableBool: bool = false
+	TestEnableString: string = "false"
+	TestSetting: string = ""
+	TestOverrideSetting: bool = false
+	TestGate: bool = false
+	TestRequired: string
+	TestDynamicEnable: bool = false
+	TestDynamic: string = ""
+	TestComputed: string = ""
+	TestComputedEnable: bool = false
+	TestAny: any = {Path: undefined}
+	TestOrder: string = ""
+	TestNull: any = ""
+	TestNullEnable: bool = false
+
+	TestNull null
+	{
+		!!TestNullEnable true
+	}
+
+	TestComputed "On"
+	{
+		!!TestComputedEnable true
+	}
+
+	TestSetting "Include"
+	{
+		!!TestOverrideSetting true
+	}
+}
+
+Import "Bool.MHeader"
+{
+	!!TestEnableBool true
+}
+
+Import "String.MHeader"
+{
+	!!TestEnableString "true"
+}
+
+Include "Setting.MHeader"
+{
+	!!TestSetting "Include"
+}
+
+Include "Required.MHeader"
+{
+	&
+	{
+		TestGate true
+		TestRequired "Required"
+	}
+}
+
+%Import "Dynamic.MHeader"->MakeAbsolute()
+{
+	!!TestDynamicEnable true
+}
+
+Include "DynamicSetting.MHeader"
+{
+	!!TestDynamic "On"
+}
+
+Include "Setting.MHeader"
+{
+	!!TestAny "Object"
+}
+
+Include "Order.MHeader"
+{
+	TestOrder > "b"
+}
+
+Include "Null.MHeader"
+{
+	!TestNull ""
+}
+
+Include "Setting.MHeader"->MakeAbsolute()
+{
+	!!TestComputed "On"
+}
+
+%GenerateFile "BeforeImports"
+{
+	GenerateFile
+	{
+		Name `@(BuildSystemOutputDir)/BeforeImports.txt`
+		Contents `@(Root:TestDynamic)`
+		Executable false
+		UnixLineEnds true
+		BeforeImports true
+		UnicodeBOM false
+	}
+}
+
+%GenerateFile "TestFile"
+{
+	GenerateFile
+	{
+		Name `@(BuildSystemOutputDir)/TestGenerateFile.txt`
+		Contents	`Generate File Contents:\n`\
+					`@(ImportString)`
+		Executable false
+		UnixLineEnds true
+		UnicodeBOM false
+	}
+}

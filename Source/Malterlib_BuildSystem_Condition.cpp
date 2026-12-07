@@ -19,6 +19,11 @@ namespace NMib::NBuildSystem
 		;
 	}
 
+	bool CCondition::f_IsEqualityCompare() const
+	{
+		return m_Type == EConditionType_MatchEqual || m_Type == EConditionType_MatchNotEqual || m_Type == EConditionType_CompareEqual || m_Type == EConditionType_CompareNotEqual;
+	}
+
 	bool CCondition::f_IsDefault() const
 	{
 		return m_Type == EConditionType_Root && m_Children.f_IsEmpty();
@@ -263,7 +268,50 @@ namespace NMib::NBuildSystem
 			CBuildSystem::fs_ThrowError(_Registry, "Root conditions only support conditions !!, !, | and & at root level");
 	}
 
+	TCOptional<CStr> CCondition::fs_SimpleEvalValue(CEJsonSorted const &_Value)
+	{
+		switch (_Value.f_EType())
+		{
+		case EEJsonType_String:
+		case EEJsonType_Integer:
+		case EEJsonType_Float:
+		case EEJsonType_Boolean:
+			return _Value.f_AsString();
+		default: return {};
+		}
+	}
+
+	void CCondition::f_GetSimpleEvalNames(TCSet<CStr> &o_Names) const
+	{
+		if (f_IsCompare())
+		{
+			if (m_Left.f_IsIdentifier() && m_Left.f_Identifier().f_IsNameConstantString())
+				o_Names[m_Left.f_Identifier().f_NameConstantString()];
+
+			return;
+		}
+
+		for (auto &Child : m_Children)
+			Child.f_GetSimpleEvalNames(o_Names);
+	}
+
 	bool CCondition::f_SimpleEval(TCMap<CStr, CStr> const &_Values) const
+	{
+		return f_SimpleEval
+			(
+				[&](CStr const &_Name) -> TCOptional<CStr>
+				{
+					if (auto pValue = _Values.f_FindEqual(_Name))
+						return *pValue;
+
+					return {};
+				}
+			)
+		;
+	}
+
+	// Short-circuiting skips lookup errors in branches the condition never reaches.
+	bool CCondition::f_SimpleEval(FGetSimpleEvalValue const &_fGetValue) const
 	{
 		switch (m_Type)
 		{
@@ -272,7 +320,7 @@ namespace NMib::NBuildSystem
 			{
 				for (auto &Condition : m_Children)
 				{
-					if (Condition.f_SimpleEval(_Values))
+					if (Condition.f_SimpleEval(_fGetValue))
 						return true;
 				}
 				if (m_Type == EConditionType_Root)
@@ -287,7 +335,7 @@ namespace NMib::NBuildSystem
 			{
 				for (auto &Condition : m_Children)
 				{
-					if (!Condition.f_SimpleEval(_Values))
+					if (!Condition.f_SimpleEval(_fGetValue))
 						return false;
 				}
 				return true;
@@ -296,7 +344,7 @@ namespace NMib::NBuildSystem
 		case EConditionType_Not:
 			{
 				for (auto &Condition : m_Children)
-					return !Condition.f_SimpleEval(_Values);
+					return !Condition.f_SimpleEval(_fGetValue);
 				DNeverGetHere;
 			}
 			break;
@@ -319,24 +367,31 @@ namespace NMib::NBuildSystem
 				if (!LeftIdentifier.f_NameConstantString())
 					CBuildSystem::fs_ThrowError(m_Position, "Preprocessor conditions does not support dynamic identifiers");
 
-				if (auto pValue = _Values.f_FindEqual(LeftIdentifier.f_NameConstantString()))
-					Value = *pValue;
+				if (auto LeftValue = _fGetValue(LeftIdentifier.f_NameConstantString()))
+					Value = fg_Move(*LeftValue);
 
-				if (!m_Right.f_IsConstantString())
-					CBuildSystem::fs_ThrowError(m_Position, "Preprocessor conditions only support strings");
+				TCOptional<CStr> Right;
+				if (m_Right.f_IsConstant())
+					Right = fs_SimpleEvalValue(m_Right.f_Constant());
+
+				if (!Right)
+					CBuildSystem::fs_ThrowError(m_Position, "Use a string literal on the right for ordering, or a string, number or boolean literal for equality or inequality");
+
+				if (!m_Right.f_IsConstantString() && !f_IsEqualityCompare())
+					CBuildSystem::fs_ThrowError(m_Position, "An ordering comparison in a preprocessor condition requires a string literal on the right");
 
 				switch (m_Type)
 				{
 				case EConditionType_MatchEqual:
 				case EConditionType_CompareEqual:
-					return m_Right.f_ConstantString() == Value;
+					return *Right == Value;
 				case EConditionType_MatchNotEqual:
 				case EConditionType_CompareNotEqual:
-					return m_Right.f_ConstantString() != Value;
-				case EConditionType_CompareLessThan: return m_Right.f_ConstantString() < Value;
-				case EConditionType_CompareLessThanEqual: return m_Right.f_ConstantString() <= Value;
-				case EConditionType_CompareGreaterThan: return m_Right.f_ConstantString() > Value;
-				case EConditionType_CompareGreaterThanEqual: return m_Right.f_ConstantString() >= Value;
+					return *Right != Value;
+				case EConditionType_CompareLessThan: return Value < *Right;
+				case EConditionType_CompareLessThanEqual: return Value <= *Right;
+				case EConditionType_CompareGreaterThan: return Value > *Right;
+				case EConditionType_CompareGreaterThanEqual: return Value >= *Right;
 				default: DMibNeverGetHere; break;
 				}
 			}
