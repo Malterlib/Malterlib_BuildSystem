@@ -356,6 +356,71 @@ namespace NMib::NBuildSystem
 			return Message;
 		}
 
+		// The message goes to git in a file: it lists the commits of the changed sub-repositories, so it can be longer than a command line can be on Windows
+		auto fg_CommitWithMessage(CGitLaunches _Launches, CRepository _Repo, CStr _OutputDir, TCVector<CStr> _CommitParams, CStr _Message)
+			-> TCFuture<CProcessLaunchActor::CSimpleLaunchResult>
+		{
+			CStr MessageFile = _OutputDir / "Temp" / ("repo-commit-message-{}"_f << fg_FastRandomID());
+
+			auto CleanupMessageFile = co_await fg_AsyncDestroy
+				(
+					[&]() -> TCFuture<void>
+					{
+						// Safe: ECoroutineFlag_CaptureExceptions itself does not suspend, so
+						// this still runs before the cleanup coroutine's first real suspension.
+						co_await ECoroutineFlag_CaptureExceptions;
+						CStr MessageFileToDelete = MessageFile;
+
+						auto DeleteBlockingActorCheckout = fg_BlockingActor();
+						co_await
+							(
+								g_Dispatch(DeleteBlockingActorCheckout) / [MessageFileToDelete]()
+								{
+									// A file left in the output directory does no harm, so failing to delete it, as when another process has
+									// it open, must not fail a commit that git made
+									try
+									{
+										if (CFile::fs_FileExists(MessageFileToDelete, EFileAttrib_File))
+											CFile::fs_DeleteFile(MessageFileToDelete);
+									}
+									catch (NException::CException const &)
+									{
+									}
+								}
+							)
+						;
+
+						co_return {};
+					}
+				)
+			;
+
+			// With commit.cleanup=verbatim, git keeps a message from a file as it is, while it ends one given with -m with a line break
+			if (!_Message.f_EndsWith("\n"))
+				_Message += "\n";
+
+			{
+				auto BlockingActorCheckout = fg_BlockingActor();
+				co_await
+					(
+						g_Dispatch(BlockingActorCheckout) / [MessageFile, _Message]()
+						{
+							CFile::fs_CreateDirectoryForFile(MessageFile);
+							CFile::fs_WriteStringToFile(MessageFile, _Message, false);
+						}
+					)
+				;
+			}
+
+			// Without core.longpaths, Git for Windows can fail to open a message file whose path is longer than MAX_PATH, as under a deep output directory
+			TCVector<CStr> Params = {"-c", "core.longpaths=true"};
+			Params.f_Insert(fg_Move(_CommitParams));
+			Params.f_Insert("--file");
+			Params.f_Insert(MessageFile);
+
+			co_return co_await _Launches.f_Launch(_Repo, Params, {}, CProcessLaunchActor::ESimpleLaunchFlag_None);
+		}
+
 		TCFuture<CStr> fg_RunTransformScript(CGitLaunches _Launches, CStr _WorkingDirectory, CStr _TransformScript, CStr _TempDir, CStr _Message)
 		{
 			CStr TempFile = _TempDir / "commit-message.tmp";
@@ -936,7 +1001,7 @@ namespace NMib::NBuildSystem
 						AddParams.f_Insert(File);
 					co_await _Launches.f_Launch(_Repo, AddParams, {}, CProcessLaunchActor::ESimpleLaunchFlag_GenerateExceptionOnNonZeroExitCode);
 
-					auto CommitResult = co_await _Launches.f_Launch(_Repo, {"commit", "-m", _CommitMessage}, {}, CProcessLaunchActor::ESimpleLaunchFlag_None);
+					auto CommitResult = co_await fg_CommitWithMessage(_Launches, _Repo, _OutputDir, {"commit"}, _CommitMessage);
 					if (CommitResult.m_ExitCode != 0)
 					{
 						CStr Message = "Failed to commit: {}"_f << CommitResult.f_GetCombinedOut().f_Trim();
@@ -1123,7 +1188,7 @@ namespace NMib::NBuildSystem
 						AddParams.f_Insert(Path);
 					co_await _Launches.f_Launch(_Repo, AddParams, {}, CProcessLaunchActor::ESimpleLaunchFlag_GenerateExceptionOnNonZeroExitCode);
 				}
-				auto UpdateCommitResult = co_await _Launches.f_Launch(_Repo, {"commit", "--allow-empty", "-m", _CommitMessage}, {}, CProcessLaunchActor::ESimpleLaunchFlag_None);
+				auto UpdateCommitResult = co_await fg_CommitWithMessage(_Launches, _Repo, _OutputDir, {"commit", "--allow-empty"}, _CommitMessage);
 				if (UpdateCommitResult.m_ExitCode != 0)
 				{
 					CStr Message = "Failed to commit: {}"_f << UpdateCommitResult.f_GetCombinedOut().f_Trim();
@@ -1321,7 +1386,7 @@ namespace NMib::NBuildSystem
 					AddParams.f_Insert(File);
 				co_await _Launches.f_Launch(_Repo, AddParams, {}, CProcessLaunchActor::ESimpleLaunchFlag_GenerateExceptionOnNonZeroExitCode);
 
-				auto CommitResult = co_await _Launches.f_Launch(_Repo, {"commit", "-m", _CommitMessage}, {}, CProcessLaunchActor::ESimpleLaunchFlag_None);
+				auto CommitResult = co_await fg_CommitWithMessage(_Launches, _Repo, _OutputDir, {"commit"}, _CommitMessage);
 				if (CommitResult.m_ExitCode != 0)
 				{
 					CStr Message = "Failed to commit: {}"_f << CommitResult.f_GetCombinedOut().f_Trim();
