@@ -8,13 +8,13 @@
 namespace NMib::NBuildSystem
 {
 	template <umint tf_nChars>
-	constexpr CPropertyKeyReference::CPropertyKeyReference(EPropertyType _Type, NStr::TCStrConstDataAndStr<tf_nChars, ch8> const &_Name)
+	constexpr CPropertyKeyReference::CPropertyKeyReference(EPropertyType _Type, DMibKeepsArgument NStr::TCStrConstDataAndStr<tf_nChars, ch8> const &_Name)
 		: m_TypeAndHash(_Type, fg_StrHash(_Name.m_StrData.m_Data))
 		, m_Name(_Name)
 	{
 	}
 
-	constexpr CPropertyKeyReference::CPropertyKeyReference(EPropertyType _Type, CStringAndHash const &_Name)
+	constexpr CPropertyKeyReference::CPropertyKeyReference(EPropertyType _Type, DMibKeepsArgument CStringAndHash const &_Name)
 		: m_TypeAndHash(_Type, _Name.m_Hash)
 		, m_Name(_Name.m_String)
 	{

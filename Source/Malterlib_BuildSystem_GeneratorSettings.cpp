@@ -9,7 +9,7 @@ namespace NMib::NBuildSystem
 		(
 			CPropertyKeyReference const &_GeneratorSetting
 			, EPropertyType _PropertyType
-			, CBuildSystem const &_BuildSystem
+			, DMibKeepsArgument CBuildSystem const &_BuildSystem
 			, CEntity &_Entity
 			, CGeneratorSetting &o_Result
 		)

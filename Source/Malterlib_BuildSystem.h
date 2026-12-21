@@ -904,7 +904,7 @@ namespace NMib::NBuildSystem
 				, EDoesValueConformToTypeFlag _Flags
 				, NStr::CStr const &_Namespace
 				, CTypeConformError *o_pError = nullptr
-				, NFunction::TCFunctionNoAlloc<NStr::CStr ()> const *_pGetErrorContext = nullptr
+				, DMibRunsGivenFunctionInPlace NFunction::TCFunctionNoAlloc<NStr::CStr ()> const *_pGetErrorContext = nullptr
 			)
 			const
 			-> bool
@@ -926,7 +926,7 @@ namespace NMib::NBuildSystem
 				, NEncoding::CEJsonSorted &o_Value
 				, CFilePosition const &_Position
 				, CFilePosition const &_TypePosition
-				, NFunction::TCFunctionNoAlloc<NStr::CStr ()> const &_fGetErrorContext
+				, DMibRunsGivenFunctionInPlace NFunction::TCFunctionNoAlloc<NStr::CStr ()> const &_fGetErrorContext
 				, EDoesValueConformToTypeFlag _Flags
 			)
 			const
@@ -1041,7 +1041,7 @@ namespace NMib::NBuildSystem
 				NEncoding::CEJsonSorted const &_Left
 				, NEncoding::CEJsonSorted const &_Right
 				, EConditionType _ConditionType
-				, NFunction::TCFunctionNoAlloc<void (NStr::CStr const &_Error)> const &_fOnError
+				, DMibRunsGivenFunctionInPlace NFunction::TCFunctionNoAlloc<void (NStr::CStr const &_Error)> const &_fOnError
 			)
 			-> bool
 		;

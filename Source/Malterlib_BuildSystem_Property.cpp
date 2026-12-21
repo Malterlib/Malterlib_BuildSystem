@@ -55,13 +55,13 @@ namespace NMib::NBuildSystem
 		return *this;
 	}
 
-	CPropertyKeyReference::CPropertyKeyReference(CPropertyKeyTypeAndHash const &_TypeAndHash, NStr::CStr const &_Name)
+	CPropertyKeyReference::CPropertyKeyReference(CPropertyKeyTypeAndHash const &_TypeAndHash, DMibKeepsArgument NStr::CStr const &_Name)
 		: m_TypeAndHash(_TypeAndHash)
 		, m_Name(_Name)
 	{
 	}
 
-	CPropertyKeyReference::CPropertyKeyReference(CAssertAddedToStringCache _Dummy, EPropertyType _Type, NStr::CStr const &_Name, uint32 _Hash)
+	CPropertyKeyReference::CPropertyKeyReference(CAssertAddedToStringCache _Dummy, EPropertyType _Type, DMibKeepsArgument NStr::CStr const &_Name, uint32 _Hash)
 		: m_TypeAndHash(_Type, _Hash)
 		, m_Name(_Name)
 	{

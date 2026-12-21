@@ -25,11 +25,11 @@ namespace NMib::NBuildSystem
 
 	struct CPropertyKeyReference
 	{
-		CPropertyKeyReference(CAssertAddedToStringCache _Dummy, EPropertyType _Type, NStr::CStr const &_Name, uint32 _NameHash);
+		CPropertyKeyReference(CAssertAddedToStringCache _Dummy, EPropertyType _Type, DMibKeepsArgument NStr::CStr const &_Name, uint32 _NameHash);
 
 		template <umint tf_nChars>
-		constexpr CPropertyKeyReference(EPropertyType _Type, NStr::TCStrConstDataAndStr<tf_nChars, ch8> const &_Name);
-		constexpr CPropertyKeyReference(EPropertyType _Type, CStringAndHash const &_Name);
+		constexpr CPropertyKeyReference(EPropertyType _Type, DMibKeepsArgument NStr::TCStrConstDataAndStr<tf_nChars, ch8> const &_Name);
+		constexpr CPropertyKeyReference(EPropertyType _Type, DMibKeepsArgument CStringAndHash const &_Name);
 
 		inline_always COrdering_Strong operator <=> (CPropertyKey const &_Right) const noexcept;
 		inline_always COrdering_Strong operator <=> (CPropertyKeyReference const &_Right) const noexcept;
@@ -48,7 +48,7 @@ namespace NMib::NBuildSystem
 
 	private:
 		friend struct CPropertyKey;
-		CPropertyKeyReference(CPropertyKeyTypeAndHash const &_TypeAndHash, NStr::CStr const &_Name);
+		CPropertyKeyReference(CPropertyKeyTypeAndHash const &_TypeAndHash, DMibKeepsArgument NStr::CStr const &_Name);
 	};
 
 	struct CProperty

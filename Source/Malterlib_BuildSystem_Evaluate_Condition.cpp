@@ -37,7 +37,7 @@ namespace NMib::NBuildSystem
 			CEJsonSorted const &_Left
 			, CEJsonSorted const &_Right
 			, EConditionType _ConditionType
-			, NFunction::TCFunctionNoAlloc<void (NStr::CStr const &_Error)> const &_fOnError
+			, DMibRunsGivenFunctionInPlace NFunction::TCFunctionNoAlloc<void (NStr::CStr const &_Error)> const &_fOnError
 		)
 		-> bool
 	{

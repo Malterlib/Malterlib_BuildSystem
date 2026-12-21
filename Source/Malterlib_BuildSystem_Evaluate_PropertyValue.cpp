@@ -928,7 +928,7 @@ namespace NMib::NBuildSystem
 			, EDoesValueConformToTypeFlag _Flags
 			, CStr const &_Namespace
 			, CTypeConformError *o_pError
-			, NFunction::TCFunctionNoAlloc<CStr ()> const *_pGetErrorContext
+			, DMibRunsGivenFunctionInPlace NFunction::TCFunctionNoAlloc<CStr ()> const *_pGetErrorContext
 		)
 		const
 		-> bool
@@ -1662,7 +1662,7 @@ namespace NMib::NBuildSystem
 			, CEJsonSorted &o_Value
 			, CFilePosition const &_Position
 			, CFilePosition const &_TypePosition
-			, NFunction::TCFunctionNoAlloc<CStr ()> const &_fGetErrorContext
+			, DMibRunsGivenFunctionInPlace NFunction::TCFunctionNoAlloc<CStr ()> const &_fGetErrorContext
 			, EDoesValueConformToTypeFlag _Flags
 		)
 		const
