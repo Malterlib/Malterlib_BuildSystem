@@ -40,7 +40,7 @@ namespace NMib::NBuildSystem
 		return *this;
 	}
 
-	inline auto CBuildSystemUniquePositions::CPosition::CCompare::operator () (CPosition const &_Node) const -> CKey const &
+	inline auto CBuildSystemUniquePositions::CPosition::CCompare::operator () (DMibReturnsPart() CPosition const &_Node) const -> CKey const &
 	{
 		return _Node.m_Key;
 	}

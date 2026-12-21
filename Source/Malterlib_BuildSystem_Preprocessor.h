@@ -14,8 +14,8 @@ namespace NMib::NBuildSystem
 			(
 				CBuildSystemRegistry &_ResultRegistry
 				, NContainer::TCMap<NStr::CStr, NStorage::TCSharedPointer<NCryptography::CHashDigest_SHA256>> &_SourceFiles
-				, CFindCache const &_FindCache
-				, NContainer::TCMap<NStr::CStr, NStr::CStr> const &_Environment
+				, DMibKeepsArgument CFindCache const &_FindCache
+				, DMibKeepsArgument NContainer::TCMap<NStr::CStr, NStr::CStr> const &_Environment
 				, CStringCache &_StringCache
 			)
 		;

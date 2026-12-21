@@ -10,8 +10,8 @@ namespace NMib::NBuildSystem
 		(
 			CBuildSystemRegistry &_ResultRegistry
 			, TCMap<CStr, TCSharedPointer<CHashDigest_SHA256>> &_SourceFiles
-			, CFindCache const &_FindCache
-			, TCMap<CStr, CStr> const &_Environment
+			, DMibKeepsArgument CFindCache const &_FindCache
+			, DMibKeepsArgument TCMap<CStr, CStr> const &_Environment
 			, CStringCache &_StringCache
 		)
 		: mp_ResultRegistry(_ResultRegistry)

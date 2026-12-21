@@ -197,7 +197,14 @@ namespace NMib::NBuildSystem::NNinja
 
 	struct CGeneratorInstance : public ICGeneratorInterface
 	{
-		CGeneratorInstance(CBuildSystem const &_BuildSystem, CBuildSystemData const &_BuildSystemData, TCMap<CPropertyKey, CEJsonSorted> const &_InitialValues, CStr const &_OutputDir);
+		CGeneratorInstance
+			(
+				DMibKeepsArgument CBuildSystem const &_BuildSystem
+				, DMibKeepsArgument CBuildSystemData const &_BuildSystemData
+				, TCMap<CPropertyKey, CEJsonSorted> const &_InitialValues
+				, CStr const &_OutputDir
+			)
+		;
 		~CGeneratorInstance();
 
 		CValuePotentiallyByRef f_GetBuiltin(CBuildSystemUniquePositions *_pStorePositions, CStr const &_Value, bool &o_bSuccess) const override;

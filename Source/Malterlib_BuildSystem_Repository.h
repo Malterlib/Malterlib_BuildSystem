@@ -76,7 +76,7 @@ namespace NMib::NBuildSystem::NRepository
 	{
 		struct CCompare
 		{
-			CStr const &operator () (CRemote const &_Node);
+			CStr const &operator () (DMibReturnsPart() CRemote const &_Node);
 		};
 
 		CRemote(CStr const &_Name);

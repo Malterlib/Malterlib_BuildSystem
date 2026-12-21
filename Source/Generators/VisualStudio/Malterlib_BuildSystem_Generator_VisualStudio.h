@@ -297,7 +297,7 @@ namespace NMib::NBuildSystem::NVisualStudio
 
 		struct CCompare
 		{
-			inline_small CStr const &operator () (CSolution const &_Node) const;
+			inline_small CStr const &operator () (DMibReturnsPart() CSolution const &_Node) const;
 		};
 
 		CSolution(CStr const &_Name);
@@ -396,7 +396,14 @@ namespace NMib::NBuildSystem::NVisualStudio
 			TCSet<CConfiguration> m_EnabledConfigs;
 		};
 
-		CGeneratorInstance(CBuildSystem const &_BuildSystem, CBuildSystemData const &_BuildSystemData, TCMap<CPropertyKey, CEJsonSorted> const &_InitialValues, CStr const &_OutputDir);
+		CGeneratorInstance
+			(
+				DMibKeepsArgument CBuildSystem const &_BuildSystem
+				, DMibKeepsArgument CBuildSystemData const &_BuildSystemData
+				, TCMap<CPropertyKey, CEJsonSorted> const &_InitialValues
+				, CStr const &_OutputDir
+			)
+		;
 		~CGeneratorInstance();
 
 		virtual CValuePotentiallyByRef f_GetBuiltin(CBuildSystemUniquePositions *_pStorePositions, CStr const &_Value, bool &o_bSuccess) const override;

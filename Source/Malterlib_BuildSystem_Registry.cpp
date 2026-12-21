@@ -28,7 +28,7 @@ namespace NMib::NContainer
 		ch8 const *pParse = o_pParse;
 		auto pParseStart = pParse;
 
-		auto fMaybeNextChar = [&](ch8 const *_pParse) -> ch8 const *
+		auto fMaybeNextChar = [&](DMibReturnsPart() ch8 const *_pParse) -> ch8 const *
 			{
 				if (!*_pParse || *_pParse == ')')
 					return _pParse;
@@ -324,7 +324,7 @@ namespace NMib::NBuildSystem
 	{
 	}
 
-	CStr const &fg_RegistryNameStringForPath(CBuildSystemSyntax::CRootKey const &_Key)
+	CStr const &fg_RegistryNameStringForPath(DMibReturnsPart() CBuildSystemSyntax::CRootKey const &_Key)
 	{
 		if (!_Key.f_IsValue() || !_Key.f_Value().f_IsConstantString())
 			DMibError("Only string keys supported for paths");

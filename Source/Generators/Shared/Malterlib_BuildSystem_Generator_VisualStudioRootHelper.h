@@ -10,7 +10,7 @@ namespace NMib::NBuildSystem
 {
 	struct CVisualStudioRootHelper
 	{
-		CVisualStudioRootHelper(CBuildSystem const &_BuildSystem);
+		CVisualStudioRootHelper(DMibKeepsArgument CBuildSystem const &_BuildSystem);
 
 		CEJsonSorted const &f_GetVisualStudioRoot(uint32 _Version) const;
 		CSystemEnvironment f_GetBuildEnvironment(uint32 _Version, CStr const &_Platform, CStr const &_Architecture) const;

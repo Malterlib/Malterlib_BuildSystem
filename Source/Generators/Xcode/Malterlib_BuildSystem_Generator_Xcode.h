@@ -345,7 +345,7 @@ namespace NMib::NBuildSystem::NXcode
 	{
 		struct CCompare
 		{
-			inline_always CStr const &operator () (CSolution const &_Node) const;
+			inline_always CStr const &operator () (DMibReturnsPart() CSolution const &_Node) const;
 		};
 
 		CSolution(CStr const &_Name);
@@ -377,7 +377,14 @@ namespace NMib::NBuildSystem::NXcode
 
 	struct CGeneratorInstance : public ICGeneratorInterface
 	{
-		CGeneratorInstance(CBuildSystem const &_BuildSystem, CBuildSystemData const &_BuildSystemData, TCMap<CPropertyKey, CEJsonSorted> const &_InitialValues, CStr const &_OutputDir);
+		CGeneratorInstance
+			(
+				DMibKeepsArgument CBuildSystem const &_BuildSystem
+				, DMibKeepsArgument CBuildSystemData const &_BuildSystemData
+				, TCMap<CPropertyKey, CEJsonSorted> const &_InitialValues
+				, CStr const &_OutputDir
+			)
+		;
 		~CGeneratorInstance();
 
 		CValuePotentiallyByRef f_GetBuiltin(CBuildSystemUniquePositions *_pStorePositions, CStr const &_Value, bool &o_bSuccess) const override;

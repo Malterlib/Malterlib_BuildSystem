@@ -5,7 +5,7 @@
 
 namespace NMib::NBuildSystem
 {
-	CVisualStudioRootHelper::CVisualStudioRootHelper(CBuildSystem const &_BuildSystem)
+	CVisualStudioRootHelper::CVisualStudioRootHelper(DMibKeepsArgument CBuildSystem const &_BuildSystem)
 		: m_BuildSystem(_BuildSystem)
 	{
 	}

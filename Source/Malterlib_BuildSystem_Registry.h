@@ -32,7 +32,7 @@ namespace NMib::NBuildSystem
 
 	using CCustomRegistryKeyValue = NContainer::TCRegistry_CustomKeyValue<CBuildSystemSyntax::CRootKey, CBuildSystemSyntax::CRootValue>;
 
-	NStr::CStr const &fg_RegistryNameStringForPath(CBuildSystemSyntax::CRootKey const &_Key);
+	NStr::CStr const &fg_RegistryNameStringForPath(DMibReturnsPart() CBuildSystemSyntax::CRootKey const &_Key);
 }
 
 #include "Malterlib_BuildSystem_Registry.hpp"

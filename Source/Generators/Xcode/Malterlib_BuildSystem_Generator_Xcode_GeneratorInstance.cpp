@@ -14,8 +14,8 @@ namespace NMib::NBuildSystem::NXcode
 
 	CGeneratorInstance::CGeneratorInstance
 		(
-			CBuildSystem const &_BuildSystem
-			, CBuildSystemData const &_BuildSystemData
+			DMibKeepsArgument CBuildSystem const &_BuildSystem
+			, DMibKeepsArgument CBuildSystemData const &_BuildSystemData
 			, TCMap<CPropertyKey, CEJsonSorted> const &_InitialValues
 			, CStr const &_OutputDir
 		)

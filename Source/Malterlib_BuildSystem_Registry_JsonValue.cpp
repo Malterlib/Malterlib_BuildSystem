@@ -28,7 +28,7 @@ namespace NMib::NContainer
 		uch8 const *pParse = o_pParse;
 		auto pParseStart = pParse;
 
-		auto fMaybeNextChar = [&](uch8 const *_pParse) -> uch8 const *
+		auto fMaybeNextChar = [&](DMibReturnsPart() uch8 const *_pParse) -> uch8 const *
 			{
 				if (!*_pParse || *_pParse == ')')
 					return _pParse;

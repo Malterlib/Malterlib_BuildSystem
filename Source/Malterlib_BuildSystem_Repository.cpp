@@ -189,7 +189,7 @@ namespace NMib::NBuildSystem
 			return m_Name;
 		}
 
-		CStr const &CRemote::CCompare::operator () (CRemote const &_Node)
+		CStr const &CRemote::CCompare::operator () (DMibReturnsPart() CRemote const &_Node)
 		{
 			return _Node.m_Name;
 		}

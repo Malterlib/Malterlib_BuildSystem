@@ -43,7 +43,7 @@ namespace NMib::NBuildSystem
 		{
 			struct CCompare
 			{
-				inline_small CKey const &operator () (CPosition const &_Node) const;
+				inline_small CKey const &operator () (DMibReturnsPart() CPosition const &_Node) const;
 			};
 
 			CPosition(CPosition const &_Right) = delete;

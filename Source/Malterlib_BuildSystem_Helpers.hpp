@@ -34,7 +34,7 @@ namespace NMib::NBuildSystem
 	}
 
 	template <typename t_CSortKey>
-	TCSortedPerform<t_CSortKey &>::CToSortBy::CToSortBy(t_CSortKey &_SortKey)
+	TCSortedPerform<t_CSortKey &>::CToSortBy::CToSortBy(DMibKeepsArgument t_CSortKey &_SortKey)
 		: m_pSortBy(&_SortKey)
 	{
 	}

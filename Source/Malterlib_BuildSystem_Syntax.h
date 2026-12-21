@@ -759,7 +759,7 @@ namespace NMib::NBuildSystem
 			bool operator == (CValue const &_Right) const noexcept;
 
 			bool f_IsConstantString() const;
-			NStr::CStr const &f_ConstantString() const;
+			DMibReturnsPart() NStr::CStr const &f_ConstantString() const;
 
 			bool f_IsIdentifier() const;
 			CBuildSystemSyntax::CIdentifier const &f_Identifier() const;
@@ -870,7 +870,7 @@ namespace NMib::NBuildSystem
 			bool f_IsKeyPrefixOperator() const;
 			bool f_IsKeyLogicalOperator() const;
 			bool f_IsNamespace() const;
-			CValue const &f_Value() const;
+			DMibReturnsPart() CValue const &f_Value() const;
 			CKeyPrefixOperator const &f_KeyPrefixOperator() const;
 			CKeyLogicalOperator const &f_KeyLogicalOperator() const;
 			bool f_IsValid() const;

@@ -41,7 +41,8 @@ namespace NMib::NBuildSystem
 	}
 
 	template <typename tf_CValue>
-	auto CBuildSystem::fs_FindContainingPath(NContainer::TCMap<NStr::CStr, tf_CValue> const &_Paths, NStr::CStr const &_Path, NStr::CStr &o_OwnerPath) -> decltype(_Paths.f_FindEqual(_Path))
+	auto CBuildSystem::fs_FindContainingPath(DMibReturnsPart() NContainer::TCMap<NStr::CStr, tf_CValue> const &_Paths, NStr::CStr const &_Path, NStr::CStr &o_OwnerPath)
+		-> decltype(_Paths.f_FindEqual(_Path))
 	{
 		o_OwnerPath.f_Clear();
 

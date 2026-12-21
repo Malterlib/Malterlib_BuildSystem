@@ -38,7 +38,7 @@ namespace NMib::NBuildSystem
 	private:
 		struct CToSortBy
 		{
-			CToSortBy(t_CSortKey &_SortKey);
+			CToSortBy(DMibKeepsArgument t_CSortKey &_SortKey);
 			CToSortBy() = default;
 			COrdering_Strong operator <=> (CToSortBy const &_Other) const noexcept;
 

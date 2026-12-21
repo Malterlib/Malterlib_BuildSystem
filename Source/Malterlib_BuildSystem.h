@@ -480,7 +480,9 @@ namespace NMib::NBuildSystem
 		[[noreturn]] static void fs_ThrowError(CEvalPropertyValueContext &_Context, NStr::CStr const &_Error, NContainer::TCVector<CBuildSystemError> const &_Errors = {});
 
 		template <typename tf_CValue>
-		static auto fs_FindContainingPath(NContainer::TCMap<NStr::CStr, tf_CValue> const &_Paths, NStr::CStr const &_Path, NStr::CStr &o_OwnerPath) -> decltype(_Paths.f_FindEqual(_Path));
+		static auto fs_FindContainingPath(DMibReturnsPart() NContainer::TCMap<NStr::CStr, tf_CValue> const &_Paths, NStr::CStr const &_Path, NStr::CStr &o_OwnerPath)
+			-> decltype(_Paths.f_FindEqual(_Path))
+		;
 
 		static NStr::CStr fs_GetNameIdentifierString(CBuildSystemRegistry const &_Registry);
 		void f_AddSourceFile(NStr::CStr const &_File, NStorage::TCSharedPointer<NCryptography::CHashDigest_SHA256> &&_pDigest) const;
