@@ -512,7 +512,7 @@ namespace NMib::NBuildSystem
 
 		DMibRunsToCompletionEntry static NConcurrency::TCUnsafeFuture<ERetry> fs_RunBuildSystem
 			(
-				NFunction::TCFunctionMovable<NConcurrency::TCFuture<CBuildSystem::ERetry> (CBuildSystem *_pBuildSystem)> _fCommand
+				DMibRunsGivenFunctionBeforeCompletion NFunction::TCFunctionMovable<NConcurrency::TCFuture<CBuildSystem::ERetry> (CBuildSystem *_pBuildSystem)> _fCommand
 				, NStorage::TCSharedPointer<NConcurrency::CCommandLineControl> const &_pCommandLine
 				, NFunction::TCFunction<void (NStr::CStr const &_Output, bool _bError)> const &_fOutputConsole
 				, CGenerateOptions const &_GenerateOptions
