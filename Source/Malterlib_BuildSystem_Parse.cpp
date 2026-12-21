@@ -56,8 +56,8 @@ namespace NMib::NBuildSystem
 	void CBuildSystem::fp_HandleKey
 		(
 			CBuildSystemRegistry &_Registry
-			, TCFunction<void (CBuildSystemSyntax::CKeyPrefixOperator const &_PrefixOprator)> const &_fOnPrefix
-			, TCFunction<void (CBuildSystemSyntax::CIdentifier const &_Identifier)> const &_fOnIdentifier
+			, DMibRunsGivenFunctionInPlace TCFunction<void (CBuildSystemSyntax::CKeyPrefixOperator const &_PrefixOprator)> const &_fOnPrefix
+			, DMibRunsGivenFunctionInPlace TCFunction<void (CBuildSystemSyntax::CIdentifier const &_Identifier)> const &_fOnIdentifier
 			, ch8 const *_pTypeError
 			, EHandleKeyFlag _Flags
 		)

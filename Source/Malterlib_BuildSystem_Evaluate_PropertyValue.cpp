@@ -196,8 +196,8 @@ namespace NMib::NBuildSystem
 		(
 			CEvalPropertyValueContext &_Context
 			, NContainer::TCVector<CBuildSystemSyntax::CJsonAccessorEntry> const &_Accessors
-			, NFunction::TCFunctionNoAlloc<void (NStr::CStr const &_Member, bool _bOptionalChain)> const &_fApplyMemberName
-			, NFunction::TCFunctionNoAlloc<void (int64 _Index, bool _bOptionalChain)> const &_fApplyArrayIndex
+			, DMibRunsGivenFunctionInPlace NFunction::TCFunctionNoAlloc<void (NStr::CStr const &_Member, bool _bOptionalChain)> const &_fApplyMemberName
+			, DMibRunsGivenFunctionInPlace NFunction::TCFunctionNoAlloc<void (int64 _Index, bool _bOptionalChain)> const &_fApplyArrayIndex
 		)
 		const
 	{
@@ -2220,7 +2220,8 @@ namespace NMib::NBuildSystem
 			CEvalPropertyValueContext &_Context
 			, CBuildSystemSyntax::CFunctionCall const &_FunctionCall
 			, CBuildSystemSyntax::CFunctionType const &_FunctionType
-			, TCFunctionNoAlloc<void (CEJsonSorted &&_Param, CBuildSystemSyntax::CFunctionParameter const &_FunctionParam, bool _bEllipsis, bool _bAddDefault)> const &_fConsumeParam
+			, DMibRunsGivenFunctionInPlace TCFunctionNoAlloc<void (CEJsonSorted &&_Param, CBuildSystemSyntax::CFunctionParameter const &_FunctionParam, bool _bEllipsis, bool _bAddDefault)>
+			const &_fConsumeParam
 			, CFilePosition const &_TypePosition
 		)
 		const
