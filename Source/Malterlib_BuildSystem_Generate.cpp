@@ -108,7 +108,12 @@ namespace NMib::NBuildSystem
 		return mp_bSingleThreaded;
 	}
 
-	auto CBuildSystem::fp_GeneratePrepare(CGenerateOptions const &_GenerateOptions, CGenerateEphemeralState &_GenerateState, TCFunction<TCFuture<bool> ()> &&_fPreParse)
+	auto CBuildSystem::fp_GeneratePrepare
+		(
+			CGenerateOptions const &_GenerateOptions
+			, CGenerateEphemeralState &_GenerateState
+			, DMibRunsGivenFunctionBeforeCompletion TCFunction<TCFuture<bool> ()> &&_fPreParse
+		)
 		-> TCUnsafeFuture<CBuildSystem::ERetry>
 	{
 		co_await ECoroutineFlag_CaptureMalterlibExceptions;

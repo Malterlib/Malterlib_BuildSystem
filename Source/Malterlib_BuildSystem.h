@@ -858,7 +858,12 @@ namespace NMib::NBuildSystem
 		};
 
 		void fp_SaveStateOfStoppedGeneration(CGenerateEphemeralState const &_GenerateState) const;
-		auto fp_GeneratePrepare(CGenerateOptions const &_GenerateOptions, CGenerateEphemeralState &_GenerateState, NFunction::TCFunction<NConcurrency::TCFuture<bool> ()> &&_fPreParse)
+		auto fp_GeneratePrepare
+			(
+				CGenerateOptions const &_GenerateOptions
+				, CGenerateEphemeralState &_GenerateState
+				, DMibRunsGivenFunctionBeforeCompletion NFunction::TCFunction<NConcurrency::TCFuture<bool> ()> &&_fPreParse
+			)
 			-> NConcurrency::TCUnsafeFuture<ERetry>
 		;
 
