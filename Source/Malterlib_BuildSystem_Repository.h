@@ -682,7 +682,7 @@ namespace NMib::NBuildSystem::NRepository
 	TCUnsafeFuture<void> fg_TransferGitDirWorktreeToMain(CGitLaunches &_Launches, CStr const &_WorktreeSubRepoDir, CStr const &_MainSubRepoDir, CStr const &_WorktreeName);
 	TCVector<TCMap<CStr, CReposLocation>> fg_GetRepos(CBuildSystem &_BuildSystem, CBuildSystemData &_Data, EGetRepoFlag _Flags);
 	CRepoEditor fg_GetRepoEditor(CBuildSystem &_BuildSystem, CBuildSystemData &_Data);
-	TCFuture<bool> fg_IsPerforceRoot(CBuildSystem const &_BuildSystem);
+	TCFuture<bool> fg_IsPerforceRoot(DMibKeepsArgument CBuildSystem const &_BuildSystem);
 	TCUnsafeFuture<NStorage::TCOptional<CRepository>> fg_GetPerforceRootRepository(CBuildSystem &_BuildSystem, CBuildSystemData &_Data, EGetRepoFlag _Flags);
 	void fg_ParseTidySettings(CEJsonSorted const &_Tidy, CRepository &o_Repository);
 

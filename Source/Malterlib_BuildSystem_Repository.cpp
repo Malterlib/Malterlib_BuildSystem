@@ -4655,7 +4655,7 @@ namespace NMib::NBuildSystem
 		}
 
 		// Perforce settings can require disk I/O. The build system outlives the dispatched read.
-		TCFuture<bool> fg_IsPerforceRoot(CBuildSystem const &_BuildSystem)
+		TCFuture<bool> fg_IsPerforceRoot(DMibKeepsArgument CBuildSystem const &_BuildSystem)
 		{
 			return g_Dispatch(fg_BlockingActor()) / [pBuildSystem = &_BuildSystem, BaseDir = _BuildSystem.f_GetBaseDir(), Environment = _BuildSystem.f_GetPerforceEnvironment()]() -> bool
 				{
