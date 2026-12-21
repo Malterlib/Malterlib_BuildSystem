@@ -5,12 +5,13 @@
 
 namespace NMib::NBuildSystem
 {
-	// Runs the functor for each value on concurrent actors and joins them all, so it runs to completion like its caller
+	// Runs the functor for each value on concurrent actors and joins them all, also when starting one throws, so it runs to completion like
+	// its caller
 	template <typename tf_CContainer, typename tf_FFunctor>
 	DMibRunsToCompletion NConcurrency::TCUnsafeFuture<void> DMibWorkaroundUBSanSectionErrorsDisable fg_ParallelForEach
 		(
 			tf_CContainer &&_Container
-			, tf_FFunctor &&_fFunctor
+			, DMibRunsGivenFunctionBeforeCompletion tf_FFunctor &&_fFunctor
 			, bool _bSingleThreaded
 		)
 	{
@@ -23,10 +24,19 @@ namespace NMib::NBuildSystem
 		if (nConcurrency <= 1 || _bSingleThreaded)
 		{
 			NConcurrency::TCFutureVector<void> Results;
-			for (auto &Value : _Container)
-				_fFunctor(Value) > Results;
+			auto pStartException = NException::fg_ExceptionFromCall
+				(
+					[&]
+					{
+						for (auto &Value : _Container)
+							_fFunctor(Value) > Results;
+					}
+				)
+			;
 
 			auto Result = fg_UnwrapFirst(co_await fg_AllDoneWrapped(Results));
+			if (pStartException)
+				std::rethrow_exception(fg_Move(pStartException));
 			if (!Result)
 				co_return fg_Move(Result).f_GetException();
 
@@ -36,38 +46,46 @@ namespace NMib::NBuildSystem
 		umint iValue = 0;
 
 		NConcurrency::TCFutureVector<void> Results;
-
-		for (auto &Value : _Container)
-		{
-			bool bSkip = false;
-			if (iValue == 0)
-				bSkip = true;
-
-			if (++iValue == nConcurrency)
-				iValue = 0;
-
-			if (bSkip)
-				continue;
-
-			NConcurrency::g_Dispatch(NConcurrency::fg_OtherConcurrentActorLowPrio()) / [&, pValue = &Value]() -> NConcurrency::TCFuture<void>
+		auto pStartException = NException::fg_ExceptionFromCall
+			(
+				[&]
 				{
-					return _fFunctor(*pValue);
+					for (auto &Value : _Container)
+					{
+						bool bSkip = false;
+						if (iValue == 0)
+							bSkip = true;
+
+						if (++iValue == nConcurrency)
+							iValue = 0;
+
+						if (bSkip)
+							continue;
+
+						NConcurrency::g_Dispatch(NConcurrency::fg_OtherConcurrentActorLowPrio()) / [&, pValue = &Value]() -> NConcurrency::TCFuture<void>
+							{
+								return _fFunctor(*pValue);
+							}
+							> Results
+						;
+					}
+
+					iValue = 0;
+					for (auto &Value : _Container)
+					{
+						if (iValue == 0)
+							_fFunctor(Value) > Results;
+
+						if (++iValue == nConcurrency)
+							iValue = 0;
+					}
 				}
-				> Results
-			;
-		}
-
-		iValue = 0;
-		for (auto &Value : _Container)
-		{
-			if (iValue == 0)
-				_fFunctor(Value) > Results;
-
-			if (++iValue == nConcurrency)
-				iValue = 0;
-		}
+			)
+		;
 
 		auto Result = fg_UnwrapFirst(co_await fg_AllDoneWrapped(Results));
+		if (pStartException)
+			std::rethrow_exception(fg_Move(pStartException));
 		if (!Result)
 			co_return fg_Move(Result).f_GetException();
 

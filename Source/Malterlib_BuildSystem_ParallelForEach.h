@@ -9,7 +9,7 @@ namespace NMib::NBuildSystem
 	DMibRunsToCompletion NConcurrency::TCUnsafeFuture<void> DMibWorkaroundUBSanSectionErrorsDisable fg_ParallelForEach
 		(
 			tf_CContainer &&_Container
-			, tf_FFunctor &&_fFunctor
+			, DMibRunsGivenFunctionBeforeCompletion tf_FFunctor &&_fFunctor
 			, bool _bSingleThreaded
 		)
 	;
