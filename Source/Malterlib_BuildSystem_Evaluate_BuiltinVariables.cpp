@@ -36,7 +36,7 @@ namespace NMib::NBuildSystem
 	void CBuildSystem::f_ForEachDefaultedBuiltinVariableDefinition
 		(
 			EPropertyType _Type
-			, TCFunction<void (CPropertyKey const &_Key, CTypeWithPosition const &_Type)> const &_fOnDefinition
+			, DMibRunsGivenFunctionInPlace TCFunction<void (CPropertyKey const &_Key, CTypeWithPosition const &_Type)> const &_fOnDefinition
 		)
 		const
 	{
