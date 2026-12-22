@@ -1614,13 +1614,7 @@ namespace NMib::NBuildSystem
 		CBuildSystemUniquePositions TypePositions;
 
 		TypePositions.m_pParentPositions = _Context.m_pStorePositions;
-		_Context.m_pStorePositions = f_EnablePositions(&TypePositions);
-
-		auto CleanupPositions = g_OnScopeExit / [&]
-			{
-				_Context.m_pStorePositions = TypePositions.m_pParentPositions;
-			}
-		;
+		TCScopedValue SetStorePositions(_Context.m_pStorePositions, f_EnablePositions(&TypePositions));
 
 		{
 			pType = fp_GetTypeForProperty(_Context, _Property);

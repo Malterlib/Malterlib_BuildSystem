@@ -65,15 +65,12 @@ namespace NMib::NBuildSystem
 		CBuildSystemUniquePositions Positions;
 		Positions.m_pParentPositions = _Context.m_pStorePositions;
 
-		if (_bPositions)
-			_Context.m_pStorePositions = f_EnablePositions(&Positions);
+		TCScopedValue SetStorePositions(_Context.m_pStorePositions, _bPositions ? f_EnablePositions(&Positions) : Positions.m_pParentPositions);
 
-		auto CleanupPositions = g_OnScopeExit / [&]
+		auto AddPositions = g_OnScopeExit / [&]
 			{
 				if (Positions.m_pParentPositions && _bPositions)
 					Positions.m_pParentPositions->f_AddPositions(Positions);
-
-				_Context.m_pStorePositions = Positions.m_pParentPositions;
 			}
 		;
 
