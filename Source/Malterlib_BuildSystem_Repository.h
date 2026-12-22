@@ -760,7 +760,16 @@ namespace NMib::NBuildSystem::NRepository
 	;
 
 	template <typename tf_FOutput>
-	void fg_OutputRepositoryInfo(EOutputType _OutputType, CStr const &_Info, EAnsiEncodingFlag _AnsiFlags, CStr const &_RepoName, umint _MaxRepoWidth, tf_FOutput const &_fOutput);
+	void fg_OutputRepositoryInfo
+		(
+			EOutputType _OutputType
+			, CStr const &_Info
+			, EAnsiEncodingFlag _AnsiFlags
+			, CStr const &_RepoName
+			, umint _MaxRepoWidth
+			, DMibRunsGivenFunctionInPlace tf_FOutput const &_fOutput
+		)
+	;
 }
 
 #include "Malterlib_BuildSystem_Repository.hpp"

@@ -24,7 +24,7 @@ namespace NMib::NBuildSystem
 			(
 				CPropertyKeyReference const &_GeneratorSetting
 				, EPropertyType _PropertyType
-				, CBuildSystem const &_BuildSystem
+				, DMibKeepsArgument CBuildSystem const &_BuildSystem
 				, NContainer::TCMap<CConfiguration, CEntityMutablePointer> const &_EntitiesPerConfig
 			)
 			-> NConcurrency::TCUnsafeFuture<void>

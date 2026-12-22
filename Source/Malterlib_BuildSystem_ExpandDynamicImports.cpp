@@ -192,31 +192,31 @@ namespace NMib::NBuildSystem
 	}
 
 	template <typename tf_FFunctor>
-	void fg_OperateOnStrings(CBuildSystemSyntax::CEvalString &o_Value, tf_FFunctor &&_fFunctor);
+	void fg_OperateOnStrings(CBuildSystemSyntax::CEvalString &o_Value, DMibRunsGivenFunctionInPlace tf_FFunctor &&_fFunctor);
 	template <typename tf_FFunctor>
-	void fg_OperateOnStrings(CBuildSystemSyntax::CValue &o_Value, tf_FFunctor &&_fFunctor);
+	void fg_OperateOnStrings(CBuildSystemSyntax::CValue &o_Value, DMibRunsGivenFunctionInPlace tf_FFunctor &&_fFunctor);
 	template <typename tf_FFunctor>
-	void fg_OperateOnStrings(CBuildSystemSyntax::CRootValue &o_Value, tf_FFunctor &&_fFunctor);
+	void fg_OperateOnStrings(CBuildSystemSyntax::CRootValue &o_Value, DMibRunsGivenFunctionInPlace tf_FFunctor &&_fFunctor);
 	template <typename tf_FFunctor>
-	void fg_OperateOnStrings(CBuildSystemSyntax::CExpression &o_Value, tf_FFunctor &&_fFunctor);
+	void fg_OperateOnStrings(CBuildSystemSyntax::CExpression &o_Value, DMibRunsGivenFunctionInPlace tf_FFunctor &&_fFunctor);
 	template <typename tf_FFunctor>
-	void fg_OperateOnStrings(CBuildSystemSyntax::CParam &o_Value, tf_FFunctor &&_fFunctor);
+	void fg_OperateOnStrings(CBuildSystemSyntax::CParam &o_Value, DMibRunsGivenFunctionInPlace tf_FFunctor &&_fFunctor);
 	template <typename tf_FFunctor>
-	void fg_OperateOnStrings(CBuildSystemSyntax::CFunctionCall &o_Value, tf_FFunctor &&_fFunctor);
+	void fg_OperateOnStrings(CBuildSystemSyntax::CFunctionCall &o_Value, DMibRunsGivenFunctionInPlace tf_FFunctor &&_fFunctor);
 	template <typename tf_FFunctor>
-	void fg_OperateOnStrings(CBuildSystemSyntax::CArray &o_Value, tf_FFunctor &&_fFunctor);
+	void fg_OperateOnStrings(CBuildSystemSyntax::CArray &o_Value, DMibRunsGivenFunctionInPlace tf_FFunctor &&_fFunctor);
 	template <typename tf_FFunctor>
-	void fg_OperateOnStrings(CBuildSystemSyntax::COperator &o_Value, tf_FFunctor &&_fFunctor);
+	void fg_OperateOnStrings(CBuildSystemSyntax::COperator &o_Value, DMibRunsGivenFunctionInPlace tf_FFunctor &&_fFunctor);
 	template <typename tf_FFunctor>
-	void fg_OperateOnStrings(CBuildSystemSyntax::CDefine &o_Value, tf_FFunctor &&_fFunctor);
+	void fg_OperateOnStrings(CBuildSystemSyntax::CDefine &o_Value, DMibRunsGivenFunctionInPlace tf_FFunctor &&_fFunctor);
 	template <typename tf_FFunctor>
-	void fg_OperateOnStrings(CBuildSystemSyntax::CTypeDefaulted &o_Value, tf_FFunctor &&_fFunctor);
+	void fg_OperateOnStrings(CBuildSystemSyntax::CTypeDefaulted &o_Value, DMibRunsGivenFunctionInPlace tf_FFunctor &&_fFunctor);
 	template <typename tf_FFunctor>
-	void fg_OperateOnStrings(CBuildSystemSyntax::CTernary &o_Value, tf_FFunctor &&_fFunctor);
+	void fg_OperateOnStrings(CBuildSystemSyntax::CTernary &o_Value, DMibRunsGivenFunctionInPlace tf_FFunctor &&_fFunctor);
 	template <typename tf_FFunctor>
-	void fg_OperateOnStrings(CBuildSystemSyntax::CBinaryOperator &o_Value, tf_FFunctor &&_fFunctor);
+	void fg_OperateOnStrings(CBuildSystemSyntax::CBinaryOperator &o_Value, DMibRunsGivenFunctionInPlace tf_FFunctor &&_fFunctor);
 	template <typename tf_FFunctor>
-	void fg_OperateOnStrings(CBuildSystemSyntax::CPrefixOperator &o_Value, tf_FFunctor &&_fFunctor);
+	void fg_OperateOnStrings(CBuildSystemSyntax::CPrefixOperator &o_Value, DMibRunsGivenFunctionInPlace tf_FFunctor &&_fFunctor);
 
 	template <typename tf_FFunctor>
 	void fg_OperateOnStrings(CBuildSystemSyntax::CEvalString &o_Value, tf_FFunctor &&_fFunctor)
