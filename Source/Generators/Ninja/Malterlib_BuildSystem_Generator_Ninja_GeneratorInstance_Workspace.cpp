@@ -764,7 +764,15 @@ namespace NMib::NBuildSystem::NNinja
 
 						if (YieldStopwatch.f_GetCycles() > g_CooperativeTimeSliceCycles)
 						{
-							co_await m_BuildSystem.f_CheckCancelled();
+							auto NotCancelled = co_await m_BuildSystem.f_CheckCancelled().f_Wrap();
+							if (!NotCancelled)
+							{
+								// The writes that are already running use this instance
+								co_await fg_AllDoneWrapped(FileWrites);
+
+								co_return NotCancelled.f_GetException();
+							}
+
 							co_await g_Yield;
 						}
 
