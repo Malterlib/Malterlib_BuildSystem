@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include "Malterlib_BuildSystem_Generator_Ninja.h"
+#include <Mib/Concurrency/AsyncDestroy>
 #include <Mib/Process/Platform>
 #include <Mib/Process/ProcessLaunch>
 #include <Mib/Encoding/Json>
@@ -736,6 +737,17 @@ namespace NMib::NBuildSystem::NNinja
 
 					TCFutureVector<void> FileWrites;
 
+					// Joins the writes on every exit, also when cancelled, while this instance is alive
+					auto JoinFileWrites = co_await fg_AsyncDestroy
+						(
+							[&]() -> TCFuture<void>
+							{
+								co_await fg_AllDone(FileWrites);
+								co_return {};
+							}
+						)
+					;
+
 					{
 						auto &BlockingActorCheckout = f_GetFileWriteActor();
 
@@ -764,15 +776,7 @@ namespace NMib::NBuildSystem::NNinja
 
 						if (YieldStopwatch.f_GetCycles() > g_CooperativeTimeSliceCycles)
 						{
-							auto NotCancelled = co_await m_BuildSystem.f_CheckCancelled().f_Wrap();
-							if (!NotCancelled)
-							{
-								// The writes that are already running use this instance
-								co_await fg_AllDoneWrapped(FileWrites);
-
-								co_return NotCancelled.f_GetException();
-							}
-
+							co_await m_BuildSystem.f_CheckCancelled();
 							co_await g_Yield;
 						}
 
