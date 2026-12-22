@@ -737,7 +737,8 @@ namespace NMib::NBuildSystem::NNinja
 
 					TCFutureVector<void> FileWrites;
 
-					// Joins the writes on every exit, also when cancelled, while this instance is alive
+					// Joins the writes on every exit, also when cancelled, while this instance is alive. The writes can still run when the locals here end, so
+					// they must not refer to them.
 					auto JoinFileWrites = co_await fg_AsyncDestroy
 						(
 							[&]() -> TCFuture<void>
