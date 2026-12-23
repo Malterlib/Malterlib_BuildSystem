@@ -6,9 +6,10 @@
 namespace NMib::NBuildSystem
 {
 	// Runs the functor for each value on concurrent actors and joins them all, also when starting one throws, so it runs to completion like
-	// its caller
+	// its caller. Unverified, as the checks can't see that the functors, which are given pointers to the values, are joined before the future
+	// completes
 	template <typename tf_CContainer, typename tf_FFunctor>
-	DMibRunsToCompletion NConcurrency::TCUnsafeFuture<void> DMibWorkaroundUBSanSectionErrorsDisable fg_ParallelForEach
+	DMibUnverified DMibRunsToCompletion NConcurrency::TCUnsafeFuture<void> DMibWorkaroundUBSanSectionErrorsDisable fg_ParallelForEach
 		(
 			DMibKeepsEntries tf_CContainer &&_Container
 			, DMibRunsGivenFunctionBeforeCompletion tf_FFunctor &&_fFunctor
