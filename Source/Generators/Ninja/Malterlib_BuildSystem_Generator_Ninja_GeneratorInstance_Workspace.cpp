@@ -814,7 +814,7 @@ namespace NMib::NBuildSystem::NNinja
 						;
 					}
 
-					co_await fg_AllDone(FileWrites);
+					co_await fg_Move(JoinFileWrites);
 
 					co_return {};
 				}
