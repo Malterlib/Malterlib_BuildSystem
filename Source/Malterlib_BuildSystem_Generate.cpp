@@ -637,6 +637,40 @@ namespace NMib::NBuildSystem
 
 							if (!GenerateState.m_bDependenciesChanged)
 							{
+								auto fSearchChanged = [&](TCVector<CFile::CFoundFile> const &_Search)
+									{
+										auto &Search = _Search;
+										auto &FindOptions = TCMap<CFindOptions, TCVector<CFile::CFoundFile>>::fs_GetKey(_Search);
+										auto Files = mp_FindCache.f_FindFiles(FindOptions, false);
+										bool bChangedLocal = false;
+										if (Files.f_GetLen() != Search.f_GetLen())
+											bChangedLocal = true;
+										else
+										{
+											auto iLeft = Files.f_GetIterator();
+											auto iRight = Search.f_GetIterator();
+											for (; iLeft; ++iLeft, ++iRight)
+											{
+												if (iLeft->m_Path != iRight->m_Path)
+												{
+													bChangedLocal = true;
+													break;
+												}
+												if ((iLeft->m_Attribs & (EFileAttrib_File | EFileAttrib_Directory)) != (iRight->m_Attribs & (EFileAttrib_File | EFileAttrib_Directory)))
+												{
+													bChangedLocal = true;
+													break;
+												}
+											}
+										}
+										if (bChangedLocal)
+										{
+											if (!GenerateState.m_bDependenciesChanged.f_Exchange(true))
+												f_OutputConsole("Dependency check: Regenerating build system because search changed: {}{\n}"_f << FindOptions.m_Path);
+										}
+									}
+								;
+
 								TCVector<TCFunctionMutable<void ()>> ToProcess;
 
 								TCVector<CGeneratorArchiveState::CProcessedFile *> CurrentInsert;
@@ -679,40 +713,6 @@ namespace NMib::NBuildSystem
 											}
 										}
 									)
-								;
-
-								auto fSearchChanged = [&](TCVector<CFile::CFoundFile> const &_Search)
-									{
-										auto &Search = _Search;
-										auto &FindOptions = TCMap<CFindOptions, TCVector<CFile::CFoundFile>>::fs_GetKey(_Search);
-										auto Files = mp_FindCache.f_FindFiles(FindOptions, false);
-										bool bChangedLocal = false;
-										if (Files.f_GetLen() != Search.f_GetLen())
-											bChangedLocal = true;
-										else
-										{
-											auto iLeft = Files.f_GetIterator();
-											auto iRight = Search.f_GetIterator();
-											for (; iLeft; ++iLeft, ++iRight)
-											{
-												if (iLeft->m_Path != iRight->m_Path)
-												{
-													bChangedLocal = true;
-													break;
-												}
-												if ((iLeft->m_Attribs & (EFileAttrib_File | EFileAttrib_Directory)) != (iRight->m_Attribs & (EFileAttrib_File | EFileAttrib_Directory)))
-												{
-													bChangedLocal = true;
-													break;
-												}
-											}
-										}
-										if (bChangedLocal)
-										{
-											if (!GenerateState.m_bDependenciesChanged.f_Exchange(true))
-												f_OutputConsole("Dependency check: Regenerating build system because search changed: {}{\n}"_f << FindOptions.m_Path);
-										}
-									}
 								;
 
 								for (auto iSearch = State.m_SourceSearches.f_GetIterator(); iSearch; ++iSearch)
