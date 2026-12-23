@@ -642,7 +642,7 @@ namespace NMib::NBuildSystem
 
 		CGitLaunchOptions f_GetGitLaunchOptions(NStr::CStr &&_Command) const;
 
-		void f_RegisterFunctions(NContainer::TCMap<NStr::CStr, CBuiltinFunction> &&_Functions);
+		void f_RegisterFunctions(NContainer::TCMap<NStr::CStr, CBuiltinFunction> &&_Functions) const;
 		void f_RegisterBuiltinVariables(NContainer::TCMap<CPropertyKey, CTypeWithPosition> &&_Variables) const;
 		void f_OutputConsole(NStr::CStr const &_Output, bool _bError = false) const;
 		NFunction::TCFunction<void (NStr::CStr const &_Output, bool _bError)> const &f_OutputConsoleFunctor() const;
@@ -1217,7 +1217,7 @@ namespace NMib::NBuildSystem
 
 		NFunction::TCFunction<void (NStr::CStr const &_Output, bool _bError)> mp_fOutputConsole;
 
-		NContainer::TCMap<NStr::CStr, CBuiltinFunction> mp_BuiltinFunctions;
+		mutable NContainer::TCMap<NStr::CStr, CBuiltinFunction> mp_BuiltinFunctions;
 		mutable NContainer::TCMap<CPropertyKey, CTypeWithPosition> mp_BuiltinVariablesDefinitions;
 		mutable NContainer::TCSet<CTypeWithPosition const *> mp_DefaultedBuiltinVariablesDefinitions[EPropertyType_Max];
 		CTypeWithPosition mp_TypeForPropertyAny;

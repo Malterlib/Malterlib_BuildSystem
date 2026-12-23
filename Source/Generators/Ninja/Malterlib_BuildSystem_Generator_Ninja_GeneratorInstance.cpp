@@ -39,7 +39,7 @@ namespace NMib::NBuildSystem::NNinja
 		CStr Generator = _InitialValues[gc_ConstKey_Generator].f_String();
 		m_VisualStudioVersion = _BuildSystem.f_GetEnvironmentVariable("MalterlibVisualStudioVersion").f_ToInt(uint32(2022));
 
-		const_cast<CBuildSystem &>(_BuildSystem).f_RegisterBuiltinVariables
+		_BuildSystem.f_RegisterBuiltinVariables
 			(
 				{
 					{CPropertyKey(gc_ConstKey_Builtin_VisualStudioRoot), DMibBuildSystemTypeWithPosition(g_String)}
@@ -52,7 +52,7 @@ namespace NMib::NBuildSystem::NNinja
 			)
 		;
 
-		const_cast<CBuildSystem &>(_BuildSystem).f_RegisterFunctions
+		_BuildSystem.f_RegisterFunctions
 			(
 				{
 					{

@@ -11,7 +11,7 @@
 
 namespace NMib::NBuildSystem
 {
-	void CBuildSystem::f_RegisterFunctions(TCMap<CStr, CBuiltinFunction> &&_Functions)
+	void CBuildSystem::f_RegisterFunctions(TCMap<CStr, CBuiltinFunction> &&_Functions) const
 	{
 		mp_BuiltinFunctions += fg_Move(_Functions);
 	}

@@ -2370,7 +2370,7 @@ namespace NMib::NBuildSystem
 	{
 		if (_FunctionCall.m_PropertyKey.f_GetType() == EPropertyType_Property)
 		{
-			auto pFunction = fg_RemoveQualifiers(mp_BuiltinFunctions).f_FindEqual(_FunctionCall.m_PropertyKey.m_Name);
+			auto pFunction = mp_BuiltinFunctions.f_FindEqual(_FunctionCall.m_PropertyKey.m_Name);
 			if (pFunction)
 				return fp_EvaluatePropertyValueFunctionCallBuiltin(_Context, _FunctionCall, pFunction);
 		}
