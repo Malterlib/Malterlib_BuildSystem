@@ -727,6 +727,7 @@ namespace NMib::NBuildSystem::NRepository
 	void fg_WriteBaseBranches(CStr const &_BaseDir, TCMap<CStr, CStr> const &_BaseBranches);
 	CStr fg_GetComparisonBranch(CStr const &_RepoLocation, CStr const &_Remote, CStr const &_DefaultBranch, CStr const &_BaseBranch);
 	CStr fg_RelativeToBase(CStr const &_Path, CStr const &_BaseDir);
+	TCFuture<CStr> fg_LaunchBsdTar(TCVector<CStr> _Params, CStr _WorkingDirectory);
 	auto fg_GetRepositoryPinLocation(CRepository const &_Repo, TCMap<CStr, CRepository const *> const &_RepositoryByLocation, CStateHandler &_StateHandler, CStr const &_BaseDir)
 		-> CRepositoryPinLocation
 	;

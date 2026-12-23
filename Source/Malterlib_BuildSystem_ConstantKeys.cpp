@@ -16,6 +16,13 @@ namespace NMib::NBuildSystem
 	constexpr CPropertyKeyReference const gc_ConstKey_MalterlibRepositoryLfsDedup(EPropertyType_Property, gc_Str<"MalterlibRepositoryLfsDedup">);
 	constexpr CPropertyKeyReference const gc_ConstKey_MalterlibRepositoryEditorSleep(EPropertyType_Property, gc_Str<"MalterlibRepositoryEditorSleep">);
 	constexpr CPropertyKeyReference const gc_ConstKey_MalterlibRepositoryEditorWorkingDir(EPropertyType_Property, gc_Str<"MalterlibRepositoryEditorWorkingDir">);
+	constexpr CPropertyKeyReference const gc_ConstKey_MalterlibWindowsSetup_Directory(EPropertyType_Property, gc_Str<"MalterlibWindowsSetup_Directory">);
+	constexpr CPropertyKeyReference const gc_ConstKey_MalterlibWindowsSetup_Packages(EPropertyType_Property, gc_Str<"MalterlibWindowsSetup_Packages">);
+	constexpr CPropertyKeyReference const gc_ConstKey_MalterlibWindowsSetup_Licenses(EPropertyType_Property, gc_Str<"MalterlibWindowsSetup_Licenses">);
+	constexpr CPropertyKeyReference const gc_ConstKey_MalterlibWindowsSetup_NuGetSource(EPropertyType_Property, gc_Str<"MalterlibWindowsSetup_NuGetSource">);
+	constexpr CPropertyKeyReference const gc_ConstKey_MalterlibWindowsSetup_VisualStudioChannel(EPropertyType_Property, gc_Str<"MalterlibWindowsSetup_VisualStudioChannel">);
+	constexpr CPropertyKeyReference const gc_ConstKey_MalterlibWindowsSetup_CaseAliasDirectories(EPropertyType_Property, gc_Str<"MalterlibWindowsSetup_CaseAliasDirectories">);
+	constexpr CPropertyKeyReference const gc_ConstKey_MalterlibWindowsSetup_CaseAliases(EPropertyType_Property, gc_Str<"MalterlibWindowsSetup_CaseAliases">);
 	constexpr CPropertyKeyReference const gc_ConstKey_PerforceRoot(EPropertyType_Property, gc_Str<"PerforceRoot">);
 	constexpr CPropertyKeyReference const gc_ConstKey_PerforceRootTidyRules(EPropertyType_Property, gc_Str<"PerforceRootTidyRules">);
 	constexpr CPropertyKeyReference const gc_ConstKey_Platform(EPropertyType_Property, gc_Str<"Platform">);
@@ -298,6 +305,13 @@ namespace NMib::NBuildSystem
 		o_StringCache.f_AddConstantString(gc_ConstKey_MalterlibRepositoryLfsDedup);
 		o_StringCache.f_AddConstantString(gc_ConstKey_MalterlibRepositoryEditorSleep);
 		o_StringCache.f_AddConstantString(gc_ConstKey_MalterlibRepositoryEditorWorkingDir);
+		o_StringCache.f_AddConstantString(gc_ConstKey_MalterlibWindowsSetup_Directory);
+		o_StringCache.f_AddConstantString(gc_ConstKey_MalterlibWindowsSetup_Packages);
+		o_StringCache.f_AddConstantString(gc_ConstKey_MalterlibWindowsSetup_Licenses);
+		o_StringCache.f_AddConstantString(gc_ConstKey_MalterlibWindowsSetup_NuGetSource);
+		o_StringCache.f_AddConstantString(gc_ConstKey_MalterlibWindowsSetup_VisualStudioChannel);
+		o_StringCache.f_AddConstantString(gc_ConstKey_MalterlibWindowsSetup_CaseAliasDirectories);
+		o_StringCache.f_AddConstantString(gc_ConstKey_MalterlibWindowsSetup_CaseAliases);
 		o_StringCache.f_AddConstantString(gc_ConstKey_PerforceRoot);
 		o_StringCache.f_AddConstantString(gc_ConstKey_PerforceRootTidyRules);
 		o_StringCache.f_AddConstantString(gc_ConstKey_Platform);

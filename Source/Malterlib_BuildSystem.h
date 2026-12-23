@@ -81,6 +81,12 @@ namespace NMib::NBuildSystem
 			bool m_bIncludePerforceRoot = false;                      // The Perforce root's entry; branch and only-changed filters leave it out
 		};
 
+		struct CWindowsSetupOptions
+		{
+			bool m_bAcceptLicenses = false;
+			bool m_bPretend = false;
+		};
+
 		// The files of a repository that 'mib tidy' and the checks plugin check: wildcards matched against the paths
 		// relative to the repository, from Repository.Tidy.
 		struct CRepoTidyFiles
@@ -547,6 +553,7 @@ namespace NMib::NBuildSystem
 			-> NConcurrency::TCUnsafeFuture<ERetry>
 		;
 		NConcurrency::TCUnsafeFuture<ERetry> f_Action_Repository_Unbranch(CGenerateOptions const &_GenerateOptions, CRepoFilter const &_Filter, ERepoBranchFlag _Flags);
+		auto f_Action_SetupWindows(CGenerateOptions const &_GenerateOptions, CWindowsSetupOptions const &_Options) -> NConcurrency::TCUnsafeFuture<ERetry>;
 		auto f_Action_Repository_List
 			(
 				CGenerateOptions const &_GenerateOptions

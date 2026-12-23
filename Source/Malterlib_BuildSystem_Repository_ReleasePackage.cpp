@@ -14,6 +14,26 @@
 
 namespace NMib::NBuildSystem
 {
+	namespace NRepository
+	{
+		TCFuture<CStr> fg_LaunchBsdTar(TCVector<CStr> _Params, CStr _WorkingDirectory)
+		{
+			TCActor<CProcessLaunchActor> ProcessLaunch = fg_Construct();
+			auto Destroy = co_await fg_AsyncDestroy(ProcessLaunch);
+
+			CProcessLaunchActor::CSimpleLaunch SimpleLaunch
+				(
+					CFile::fs_GetProgramDirectory() / ("bsdtar" + CFile::mc_ExecutableExtension)
+					, _Params
+					, _WorkingDirectory
+					, CProcessLaunchActor::ESimpleLaunchFlag_GenerateExceptionOnNonZeroExitCode
+				)
+			;
+
+			co_return (co_await ProcessLaunch(&CProcessLaunchActor::f_LaunchSimple, fg_Move(SimpleLaunch))).f_GetStdOut();
+		}
+	}
+
 	namespace
 	{
 		// The MTool binary carries this text so that a release can check which MToolVersion the MTool it packages has,
@@ -75,23 +95,6 @@ namespace NMib::NBuildSystem
 			}
 
 			co_return {};
-		}
-
-		TCFuture<CStr> fg_LaunchBsdTar(TCVector<CStr> _Params, CStr _WorkingDirectory)
-		{
-			TCActor<CProcessLaunchActor> ProcessLaunch = fg_Construct();
-			auto Destroy = co_await fg_AsyncDestroy(ProcessLaunch);
-
-			CProcessLaunchActor::CSimpleLaunch SimpleLaunch
-				(
-					CFile::fs_GetProgramDirectory() / ("bsdtar" + CFile::mc_ExecutableExtension)
-					, _Params
-					, _WorkingDirectory
-					, CProcessLaunchActor::ESimpleLaunchFlag_GenerateExceptionOnNonZeroExitCode
-				)
-			;
-
-			co_return (co_await ProcessLaunch(&CProcessLaunchActor::f_LaunchSimple, fg_Move(SimpleLaunch))).f_GetStdOut();
 		}
 
 		struct CGetOrCreateRelease
@@ -316,7 +319,7 @@ namespace NMib::NBuildSystem
 					Params.f_Insert("--");
 					Params.f_Insert(Package.m_Files);
 
-					co_await fg_LaunchBsdTar(Params, _RepoDir);
+					co_await NRepository::fg_LaunchBsdTar(Params, _RepoDir);
 
 					SourceFile = CompressedFileName;
 				}
