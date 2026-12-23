@@ -10,7 +10,7 @@ namespace NMib::NBuildSystem
 	template <typename tf_CContainer, typename tf_FFunctor>
 	DMibRunsToCompletion NConcurrency::TCUnsafeFuture<void> DMibWorkaroundUBSanSectionErrorsDisable fg_ParallelForEach
 		(
-			tf_CContainer &&_Container
+			DMibKeepsEntries tf_CContainer &&_Container
 			, DMibRunsGivenFunctionBeforeCompletion tf_FFunctor &&_fFunctor
 			, bool _bSingleThreaded
 		)
