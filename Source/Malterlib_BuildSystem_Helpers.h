@@ -9,7 +9,7 @@ namespace NMib::NBuildSystem
 	struct TCSortedPerform
 	{
 		template <typename tf_CFunctor, typename tf_CKey>
-		void f_Add(tf_CKey const &_Key, tf_CFunctor &&_Functor);
+		void f_Add(tf_CKey const &_Key, DMibKeepsArgument tf_CFunctor &&_Functor);
 		void f_Perform();
 
 	private:
@@ -32,7 +32,7 @@ namespace NMib::NBuildSystem
 	struct TCSortedPerform<t_CSortKey &>
 	{
 		template <typename tf_CFunctor, typename tf_CKey>
-		void f_Add(tf_CKey &&_Key, tf_CFunctor &&_Functor);
+		void f_Add(DMibKeepsArgument tf_CKey &&_Key, DMibKeepsArgument tf_CFunctor &&_Functor);
 		void f_Perform();
 
 	private:

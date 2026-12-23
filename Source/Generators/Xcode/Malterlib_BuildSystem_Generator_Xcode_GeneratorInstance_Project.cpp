@@ -1723,7 +1723,7 @@ fi
 	{
 		TCSortedPerform<CStr const &> ToPerform;
 
-		auto fGenerateBuildConfigurationList = [&](CBuildConfiguration const &_Config, bool _bUseReference)
+		auto fGenerateBuildConfigurationList = [&](DMibKeepsArgument CBuildConfiguration const &_Config, bool _bUseReference)
 			{
 				ToPerform.f_Add
 					(

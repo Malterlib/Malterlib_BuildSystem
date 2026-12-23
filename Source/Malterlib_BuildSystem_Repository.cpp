@@ -804,9 +804,9 @@ namespace NMib::NBuildSystem
 			(
 				CGitLaunches &_Launches
 				, CStr const &_ReposDirectory
-				, CRepository const &_Repo
+				, DMibKeepsArgument CRepository const &_Repo
 				, CStateHandler &o_StateHandler
-				, CBuildSystem const &_BuildSystem
+				, DMibKeepsArgument CBuildSystem const &_BuildSystem
 				, TCMap<CStr, CRepository const *> const &_AllRepositories
 				, EHandleRepositoryAction _ReconcileAction
 				, umint _MaxRepoWidth
