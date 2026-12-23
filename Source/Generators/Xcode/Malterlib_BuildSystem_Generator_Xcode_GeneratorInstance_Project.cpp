@@ -2086,7 +2086,7 @@ fi
 			// Find change attributes
 			for (CXMLAttribute const *pAttribute = pNewElement->FirstAttribute(); pAttribute;)
 			{
-				auto *pThisAttribute = const_cast<CXMLAttribute *>(pAttribute);
+				auto *pThisAttribute = pAttribute;
 				pAttribute = pAttribute->Next();
 
 				auto pName = pThisAttribute->Name();
@@ -2110,7 +2110,7 @@ fi
 					if (ExistingValue != PrevValue)
 					{
 						// User changed value, override
-						pThisAttribute->SetAttribute(ExistingValue.f_GetStr());
+						pNewElement->SetAttribute(pName, ExistingValue.f_GetStr());
 					}
 				}
 				NewAttributes[pName];
