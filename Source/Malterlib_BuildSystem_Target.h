@@ -14,7 +14,7 @@ namespace NMib::NBuildSystem
 
 	struct CTargetDependencyInfo
 	{
-		NStr::CStr const &f_GetName() const;
+		DMibReturnsPart() NStr::CStr const &f_GetName() const;
 
 		DMibListLinkDS_Link(CTargetDependencyInfo, m_Link);
 		CEntityMutablePointer m_pEntity;
@@ -35,7 +35,7 @@ namespace NMib::NBuildSystem
 
 	struct CTargetFileInfo : public CGroupMember
 	{
-		NStr::CStr const &f_GetName() const;
+		DMibReturnsPart() NStr::CStr const &f_GetName() const;
 		NStr::CStr f_GetGroupPath() const;
 
 		NStorage::TCPointer<CGroupInfo> m_pGroup;
@@ -64,7 +64,7 @@ namespace NMib::NBuildSystem
 		CTargetInfo();
 		~CTargetInfo();
 
-		NStr::CStr const &f_GetName() const;
+		DMibReturnsPart() NStr::CStr const &f_GetName() const;
 		NStr::CStr f_GetPath() const;
 
 		NContainer::TCMap<NStr::CStr, CGroupInfo> m_Groups;

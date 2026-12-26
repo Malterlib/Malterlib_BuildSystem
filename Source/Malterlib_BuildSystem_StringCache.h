@@ -36,7 +36,7 @@ namespace NMib::NBuildSystem
 		CStringAndHash(CStringAndHash &&_Other) = default;
 		CStringAndHash(CStringAndHash const &_Other) = default;
 
-		constexpr operator NStr::CStr const & () const;
+		DMibReturnsPart() constexpr operator NStr::CStr const & () const;
 
 		auto operator <=> (CStringAndHash const &_Right) const noexcept = default;
 

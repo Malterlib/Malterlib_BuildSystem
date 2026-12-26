@@ -135,7 +135,7 @@ namespace NMib::NBuildSystem::NNinja
 	{
 		CProject(CWorkspace *_pWorkspace);
 
-		CStr const &f_GetName() const;
+		DMibReturnsPart() CStr const &f_GetName() const;
 
 		TCMap<CFileKey, CProjectFile> m_Files;
 
@@ -157,7 +157,7 @@ namespace NMib::NBuildSystem::NNinja
 	{
 		CWorkspace(CStr const &_Name);
 
-		CStr const &f_GetName() const;
+		DMibReturnsPart() CStr const &f_GetName() const;
 
 		CStr m_Name;
 
@@ -250,7 +250,7 @@ namespace NMib::NBuildSystem::NNinja
 			template <typename tf_CStr>
 			void f_Format(tf_CStr &o_Str) const;
 
-			CStr const &f_GetType() const;
+			DMibReturnsPart() CStr const &f_GetType() const;
 
 			TCSet<CConfiguration> m_EnabledConfigs;
 		};

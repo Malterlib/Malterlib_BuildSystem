@@ -56,7 +56,7 @@ namespace NMib::NBuildSystem
 		void f_DestructSettings();
 
 		NContainer::TCMap<CConfiguration, CGeneratorSetting> &f_Settings();
-		NContainer::TCMap<CConfiguration, CGeneratorSetting> const &f_Settings() const;
+		DMibReturnsPart() NContainer::TCMap<CConfiguration, CGeneratorSetting> const &f_Settings() const;
 
 #if DMibEnableSafeCheck > 0
 		NStorage::TCOptional<NContainer::TCMap<CConfiguration, CGeneratorSetting>> m_Settings;

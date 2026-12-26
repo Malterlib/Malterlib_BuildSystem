@@ -87,7 +87,7 @@ namespace NMib::NBuildSystem
 		CPropertyKey &operator = (CPropertyKey const &_Other);
 		CPropertyKey &operator = (CPropertyKey &&_Other);
 
-		CPropertyKeyReference f_Reference() const;
+		DMibReturnsPart() CPropertyKeyReference f_Reference() const;
 
 		inline_always bool operator == (CPropertyKey const &_Right) const noexcept;
 		inline_always bool operator == (CPropertyKeyReference const &_Right) const noexcept;
@@ -149,10 +149,10 @@ namespace NMib::NBuildSystem
 			bool operator == (CEvalStringToken const &_Right) const noexcept;
 
 			bool f_IsExpression() const;
-			CExpression const &f_Expression() const;
+			DMibReturnsPart() CExpression const &f_Expression() const;
 
 			bool f_IsString() const;
-			NStr::CStr const &f_String() const;
+			DMibReturnsPart() NStr::CStr const &f_String() const;
 
 			NStorage::TCVariant<NStr::CStr, NStorage::TCIndirection<CExpression>> m_Token;
 		};
@@ -265,37 +265,37 @@ namespace NMib::NBuildSystem
 			bool operator == (CParam const &_Right) const noexcept;
 			bool f_IsBinaryOperator() const;
 			CBinaryOperator &f_BinaryOperator();
-			CBinaryOperator const &f_BinaryOperator() const;
+			DMibReturnsPart() CBinaryOperator const &f_BinaryOperator() const;
 
 			bool f_IsJson() const;
-			NEncoding::CEJsonSorted const &f_Json() const;
+			DMibReturnsPart() NEncoding::CEJsonSorted const &f_Json() const;
 
 			bool f_IsObject() const;
-			CObject const &f_Object() const;
+			DMibReturnsPart() CObject const &f_Object() const;
 
 			bool f_IsArray() const;
-			CArray const &f_Array() const;
+			DMibReturnsPart() CArray const &f_Array() const;
 
 			bool f_IsIdentifier() const;
-			CIdentifier const &f_Identifier() const;
+			DMibReturnsPart() CIdentifier const &f_Identifier() const;
 
 			bool f_IsEvalString() const;
-			CEvalString const &f_EvalString() const;
+			DMibReturnsPart() CEvalString const &f_EvalString() const;
 
 			bool f_IsWildcardString() const;
-			CWildcardString const &f_WildcardString() const;
+			DMibReturnsPart() CWildcardString const &f_WildcardString() const;
 
 			bool f_IsExpression() const;
-			CExpression const &f_Expression() const;
+			DMibReturnsPart() CExpression const &f_Expression() const;
 
 			bool f_IsExpressionAppend() const;
-			CExpressionAppend const &f_ExpressionAppend() const;
+			DMibReturnsPart() CExpressionAppend const &f_ExpressionAppend() const;
 
 			bool f_IsTernary() const;
-			CTernary const &f_Ternary() const;
+			DMibReturnsPart() CTernary const &f_Ternary() const;
 
 			bool f_IsPrefixOperator() const;
-			CPrefixOperator const &f_PrefixOperator() const;
+			DMibReturnsPart() CPrefixOperator const &f_PrefixOperator() const;
 
 			NStorage::TCVariant
 				<
@@ -421,13 +421,13 @@ namespace NMib::NBuildSystem
 			bool operator == (CExpression const &_Right) const noexcept;
 
 			bool f_IsParam() const;
-			CParam const &f_Param() const;
+			DMibReturnsPart() CParam const &f_Param() const;
 
 			bool f_IsFunctionCall() const;
-			CFunctionCall const &f_FunctionCall() const;
+			DMibReturnsPart() CFunctionCall const &f_FunctionCall() const;
 
 			bool f_IsJsonAccessor() const;
-			CJsonAccessor const &f_JsonAccessor() const;
+			DMibReturnsPart() CJsonAccessor const &f_JsonAccessor() const;
 
 			NStorage::TCVariant<CParam, CFunctionCall, NStorage::TCIndirection<CJsonAccessor>> m_Expression;
 			bool m_bParen = false;
@@ -495,13 +495,13 @@ namespace NMib::NBuildSystem
 			bool operator == (CIdentifier const &_Right) const noexcept;
 
 			bool f_IsNameConstantString() const;
-			NStr::CStr const &f_NameConstantString() const;
+			DMibReturnsPart() NStr::CStr const &f_NameConstantString() const;
 			uint32 f_NameConstantStringHash() const;
 			CRootValue f_RootValue() &&;
 			CRootKey f_RootKey() &&;
 			CPropertyKey f_PropertyKeyConstant() const;
-			CPropertyKeyReference f_PropertyKeyReferenceConstant() const;
-			CPropertyKeyReference f_PropertyKeyReferenceConstant(EPropertyType _PropertyType) const;
+			DMibReturnsPart() CPropertyKeyReference f_PropertyKeyReferenceConstant() const;
+			DMibReturnsPart() CPropertyKeyReference f_PropertyKeyReferenceConstant(EPropertyType _PropertyType) const;
 			EPropertyType f_PropertyTypeConstant() const;
 			bool f_IsPropertyTypeConstant() const;
 
@@ -762,23 +762,23 @@ namespace NMib::NBuildSystem
 			DMibReturnsPart() NStr::CStr const &f_ConstantString() const;
 
 			bool f_IsIdentifier() const;
-			CBuildSystemSyntax::CIdentifier const &f_Identifier() const;
+			DMibReturnsPart() CBuildSystemSyntax::CIdentifier const &f_Identifier() const;
 
 			bool f_IsConstant() const;
-			NEncoding::CEJsonSorted const &f_Constant() const;
+			DMibReturnsPart() NEncoding::CEJsonSorted const &f_Constant() const;
 			bool f_IsValid() const;
 
 			bool f_IsJson() const;
 			NEncoding::CEJsonSorted const &f_Json() const;
 
 			bool f_IsArray() const;
-			CArray const &f_Array() const;
+			DMibReturnsPart() CArray const &f_Array() const;
 
 			bool f_IsEvalString() const;
-			CEvalString const &f_EvalString() const;
+			DMibReturnsPart() CEvalString const &f_EvalString() const;
 
 			bool f_IsExpression() const;
-			CExpression const &f_Expression() const;
+			DMibReturnsPart() CExpression const &f_Expression() const;
 
 			static CValue fs_Identifier(CStringCache &o_StringCache, NStr::CStr const &_Identifier, EPropertyType _PropertyType = EPropertyType_Property);
 			static CValue fs_Identifier(CPropertyKeyReference const &_KeyReference);
@@ -871,8 +871,8 @@ namespace NMib::NBuildSystem
 			bool f_IsKeyLogicalOperator() const;
 			bool f_IsNamespace() const;
 			DMibReturnsPart() CValue const &f_Value() const;
-			CKeyPrefixOperator const &f_KeyPrefixOperator() const;
-			CKeyLogicalOperator const &f_KeyLogicalOperator() const;
+			DMibReturnsPart() CKeyPrefixOperator const &f_KeyPrefixOperator() const;
+			DMibReturnsPart() CKeyLogicalOperator const &f_KeyLogicalOperator() const;
 			bool f_IsValid() const;
 
 			aint f_Cmp(CRootKey const &_Right) const;

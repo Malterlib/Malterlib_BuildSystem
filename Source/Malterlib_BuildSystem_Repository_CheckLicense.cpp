@@ -233,7 +233,7 @@ namespace NMib::NBuildSystem
 
 			CHeaderLookup(CEJsonSorted const &_License);
 
-			TCVector<CStr> const *f_GetHeaderLines(CStr const &_RelativePath) const;
+			DMibReturnsPart() TCVector<CStr> const *f_GetHeaderLines(CStr const &_RelativePath) const;
 
 			bool m_bHasDefault = false;
 			TCVector<CStr> m_DefaultHeaderLines;

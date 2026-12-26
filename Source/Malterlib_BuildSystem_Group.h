@@ -17,7 +17,7 @@ namespace NMib::NBuildSystem
 	{
 		inline CGroupInfo();
 
-		NStr::CStr const &f_GetPath() const;
+		DMibReturnsPart() NStr::CStr const &f_GetPath() const;
 		NStr::CStr f_GetGroupPath() const;
 		void f_PruneEmpty();
 

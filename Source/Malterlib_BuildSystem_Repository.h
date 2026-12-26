@@ -135,7 +135,7 @@ namespace NMib::NBuildSystem::NRepository
 		CRepository &operator = (CRepository const &_Other) = default;
 		CRepository &operator = (CRepository &&_Other) = default;
 
-		CStr const &f_GetName() const;
+		DMibReturnsPart() CStr const &f_GetName() const;
 
 		CStr f_GetIdentifierName(CStr const &_BasePath, CStr const &_Root) const;
 
@@ -183,7 +183,7 @@ namespace NMib::NBuildSystem::NRepository
 
 	struct CReposLocation
 	{
-		CStr const &f_GetPath() const;
+		DMibReturnsPart() CStr const &f_GetPath() const;
 
 		TCMap<CStr, CRepository> m_Repositories;
 	};
@@ -549,7 +549,7 @@ namespace NMib::NBuildSystem::NRepository
 	{
 		struct CBranch
 		{
-			CStr const &f_GetType() const;
+			DMibReturnsPart() CStr const &f_GetType() const;
 
 			CStr m_Name;
 			bool m_bOnlyChanged = true;

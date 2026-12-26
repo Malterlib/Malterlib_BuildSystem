@@ -143,7 +143,7 @@ namespace NMib::NBuildSystem::NVisualStudio
 			void f_DestructSettings();
 
 			TCMap<CConfiguration, CParsedGeneratorSetting> &f_Settings();
-			TCMap<CConfiguration, CParsedGeneratorSetting> const &f_Settings() const;
+			DMibReturnsPart() TCMap<CConfiguration, CParsedGeneratorSetting> const &f_Settings() const;
 
 			CStr m_VSType;
 			CStr m_Type;
@@ -188,7 +188,7 @@ namespace NMib::NBuildSystem::NVisualStudio
 
 	struct CGroup
 	{
-		CStr const &f_GetPath() const;
+		DMibReturnsPart() CStr const &f_GetPath() const;
 		CStr f_GetGroupPath() const;
 		CStr const &f_GetGUID();
 
@@ -209,7 +209,7 @@ namespace NMib::NBuildSystem::NVisualStudio
 
 	struct CProjectFile
 	{
-		CStr const &f_GetName() const;
+		DMibReturnsPart() CStr const &f_GetName() const;
 		CStr f_GetGroupPath() const;
 
 		TCPointer<CGroup> m_pGroup;
@@ -232,7 +232,7 @@ namespace NMib::NBuildSystem::NVisualStudio
 
 	struct CProjectDependency
 	{
-		CStr const &f_GetName() const;
+		DMibReturnsPart() CStr const &f_GetName() const;
 
 		TCMap<CConfiguration, CEntityMutablePointer> m_EnabledConfigs;
 		TCMap<CConfiguration, CProjectDependencyDebug> m_PerConfigDebug;
@@ -247,7 +247,7 @@ namespace NMib::NBuildSystem::NVisualStudio
 	{
 		CProject(CSolution *_pSolution);
 
-		CStr const &f_GetName() const;
+		DMibReturnsPart() CStr const &f_GetName() const;
 		CStr f_GetPath() const;
 		CStr const &f_GetGUID();
 		void f_FindRecursiveDependencies(CBuildSystem const &_BuildSystem, TCSet<CStr> &_Stack, CProjectDependency const *_pDepend, TCMap<CStr, CProject> &_Projects);
@@ -278,7 +278,7 @@ namespace NMib::NBuildSystem::NVisualStudio
 
 	struct CSolutionFile
 	{
-		CStr const &f_GetName() const;
+		DMibReturnsPart() CStr const &f_GetName() const;
 		CStr f_GetGroupPath() const;
 
 		TCPointer<CGroup> m_pGroup;
@@ -302,7 +302,7 @@ namespace NMib::NBuildSystem::NVisualStudio
 
 		CSolution(CStr const &_Name);
 
-		CStr const &f_GetName() const;
+		DMibReturnsPart() CStr const &f_GetName() const;
 		void f_FindRecursiveDependencies(CBuildSystem const &_BuildSystem);
 
 		CStr m_Name;

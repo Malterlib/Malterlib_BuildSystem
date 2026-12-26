@@ -310,9 +310,9 @@ namespace NMib::NBuildSystem
 			const
 		;
 
-		inline_always CGenerateSettings const &f_GetGenerateSettings() const;
-		inline_always CGenerateOptions const &f_GetGenerateOptions() const;
-		NStr::CStr const &f_GetBaseDir() const;
+		DMibReturnsPart() inline_always CGenerateSettings const &f_GetGenerateSettings() const;
+		DMibReturnsPart() inline_always CGenerateOptions const &f_GetGenerateOptions() const;
+		DMibReturnsPart() NStr::CStr const &f_GetBaseDir() const;
 		auto f_AddGeneratedFile(NStr::CStr const &_File, NStr::CStr const &_Data, NStr::CStr const &_Workspace, bool &_bWasCreated, EGeneratedFileFlag _Flags = EGeneratedFileFlag_None) const
 			-> bool
 		;
@@ -645,7 +645,7 @@ namespace NMib::NBuildSystem
 		void f_RegisterFunctions(NContainer::TCMap<NStr::CStr, CBuiltinFunction> &&_Functions) const;
 		void f_RegisterBuiltinVariables(NContainer::TCMap<CPropertyKey, CTypeWithPosition> &&_Variables) const;
 		void f_OutputConsole(NStr::CStr const &_Output, bool _bError = false) const;
-		NFunction::TCFunction<void (NStr::CStr const &_Output, bool _bError)> const &f_OutputConsoleFunctor() const;
+		DMibReturnsPart() NFunction::TCFunction<void (NStr::CStr const &_Output, bool _bError)> const &f_OutputConsoleFunctor() const;
 
 		static auto fs_ParseUserSettingComment(NStr::CStr const &_Whitespace, NStr::CStr const &_LeadingWhitespace) -> NStorage::TCOptional<CUserSettingComment>;
 		static NStr::CStr fs_GetLeadingWhiteSpace(CBuildSystemRegistry const &_Registry);
@@ -675,7 +675,7 @@ namespace NMib::NBuildSystem
 		;
 		CBuildSystemSyntax::CType const *f_GetCanonicalDefaultedType(CEntity &_Entity, CBuildSystemSyntax::CType const *_pType, CFilePosition &o_TypePosition) const;
 
-		CProperty const &f_ExternalProperty(EPropertyType _Type) const;
+		DMibReturnsPart() CProperty const &f_ExternalProperty(EPropertyType _Type) const;
 		void f_ForEachDefaultedBuiltinVariableDefinition
 			(
 				EPropertyType _Type

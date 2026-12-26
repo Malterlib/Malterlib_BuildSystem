@@ -9,7 +9,7 @@ namespace NMib::NBuildSystem
 {
 	struct CBuildSystemConfiguration
 	{
-		inline_always NStr::CStr const &f_GetName() const;
+		DMibReturnsPart() inline_always NStr::CStr const &f_GetName() const;
 
 		NStr::CStr m_Description;
 		CCondition m_Condition;
@@ -18,7 +18,7 @@ namespace NMib::NBuildSystem
 
 	struct CConfigurationType
 	{
-		inline_always NStr::CStr const &f_GetName() const;
+		DMibReturnsPart() inline_always NStr::CStr const &f_GetName() const;
 
 		NContainer::TCMap<NStr::CStr, CBuildSystemConfiguration> m_Configurations;
 	};

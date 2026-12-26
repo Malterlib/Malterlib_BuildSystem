@@ -1209,7 +1209,7 @@ namespace NMib::NBuildSystem::NRepository
 
 			struct CBranchState
 			{
-				CStr const &f_GetName() const
+				DMibReturnsPart() CStr const &f_GetName() const
 				{
 					return TCMap<CStr, CBranchState>::fs_GetKey(*this);
 				}

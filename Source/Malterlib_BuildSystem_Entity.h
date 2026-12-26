@@ -16,7 +16,7 @@ namespace NMib::NBuildSystem
 		template <typename tf_CStr>
 		void f_Format(tf_CStr &o_Str) const;
 
-		NStr::CStr const &f_GetName(CFilePosition const &_Position) const;
+		DMibReturnsPart() NStr::CStr const &f_GetName(CFilePosition const &_Position) const;
 
 		EEntityType m_Type = EEntityType_Root;
 		CBuildSystemSyntax::CValue m_Name;
@@ -104,7 +104,7 @@ namespace NMib::NBuildSystem
 		void f_CheckChildren() const;
 		NContainer::TCVector<CEntityKey> f_GetPathKey() const;
 		inline_always void f_CheckParents() const;
-		CEntity const *f_GetRoot() const;
+		DMibReturnsReachable() CEntity const *f_GetRoot() const;
 		void f_GetPathRecursive(NStr::CStr &_Destination) const;
 		void f_GetPathForGetPropertyRecursive(NStr::CStr &_Destination) const;
 		NStr::CStr f_GetPath() const;
@@ -120,15 +120,15 @@ namespace NMib::NBuildSystem
 		CProperty &f_AddProperty(CPropertyKeyReference const &_Key, CBuildSystemSyntax::CRootValue const &_Value, CFilePosition const &_Position);
 		void f_ForEachChild(NFunction::TCFunction<void (CEntity *_pChild)> const &_fChild);
 		NStr::CStr const &f_GetKeyName() const;
-		CFilePosition const &f_GetFirstValidPosition() const;
+		DMibReturnsReachable() CFilePosition const &f_GetFirstValidPosition() const;
 		bool f_HasFullEval(EPropertyType _PropertyType) const;
 		bool f_HasParent(CEntity const *_pEntity) const;
 		bool f_HasOnlyGroups() const;
 
-		CEntityData const &f_Data() const;
+		DMibReturnsPart() CEntityData const &f_Data() const;
 		CEntityData &f_DataWritable();
 
-		CEntityChildDependantData const &f_ChildDependentData() const;
+		DMibReturnsPart() CEntityChildDependantData const &f_ChildDependentData() const;
 		CEntityChildDependantData &f_ChildDependentDataWritable();
 
 		CEntityKey const &f_GetKey() const;

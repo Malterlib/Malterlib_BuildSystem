@@ -15,7 +15,7 @@ namespace NMib::NBuildSystem
 		inline constexpr CFilePosition();
 		inline CFilePosition &operator = (CBuildSystemRegistry const &_Position);
 		inline CFilePosition &operator = (NStr::CParseLocation const &_Position);
-		inline NStr::CParseLocation const &f_Location() const;
+		DMibReturnsPart() inline NStr::CParseLocation const &f_Location() const;
 
 		static CFilePosition fs_FromJson(NEncoding::CEJsonSorted const &_Value);
 		static CFilePosition fs_FromJson(NEncoding::CEJsonSorted &&_Value);

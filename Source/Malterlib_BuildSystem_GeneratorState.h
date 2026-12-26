@@ -24,7 +24,7 @@ namespace NMib::NBuildSystem
 		{
 			CProcessedFile();
 
-			inline_always NStr::CStr const &f_GetFileName() const;
+			DMibReturnsPart() inline_always NStr::CStr const &f_GetFileName() const;
 			template <typename tf_CStream>
 			void f_Feed(tf_CStream &_Stream) const;
 			template <typename tf_CStream>

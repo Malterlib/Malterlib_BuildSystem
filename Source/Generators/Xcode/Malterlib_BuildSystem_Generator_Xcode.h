@@ -117,7 +117,7 @@ namespace NMib::NBuildSystem::NXcode
 
 	struct CGroup
 	{
-		CStr const &f_GetPath() const;
+		DMibReturnsPart() CStr const &f_GetPath() const;
 		CStr f_GetGroupPath() const;
 		CStr const &f_GetGUID();
 
@@ -141,14 +141,14 @@ namespace NMib::NBuildSystem::NXcode
 
 	struct CElement
 	{
-		inline CStr const &f_GetValue() const;
+		DMibReturnsPart() inline CStr const &f_GetValue() const;
 		CStr f_GetCombinedValue() const;
 		inline TCVector<CStr> f_ValueArray() const;
 		static TCVector<CStr> fs_ValueArray(TCSet<TCVariant<CStr, TCVector<CStr>>> const &_Values);
 		inline void f_SetValue(CStr const &_Value);
 		inline bool f_IsSameValue(CElement const &_Other) const;
 		inline bool f_IsEmpty() const;
-		CStr const &f_GetProperty() const;
+		DMibReturnsPart() CStr const &f_GetProperty() const;
 
 		template <typename tf_CStr>
 		void f_Format(tf_CStr &o_Str) const;
@@ -172,8 +172,8 @@ namespace NMib::NBuildSystem::NXcode
 
 	struct CProjectFile
 	{
-		CStr const &f_GetName() const;
-		CStr const &f_GetNameGroupPath() const;
+		DMibReturnsPart() CStr const &f_GetName() const;
+		DMibReturnsPart() CStr const &f_GetNameGroupPath() const;
 		CStr f_GetGroupPath() const;
 		CStr const &f_GetFileRefGUID();
 		CStr const &f_GetBuildRefGUID(CConfiguration const &_Configuration);
@@ -215,7 +215,7 @@ namespace NMib::NBuildSystem::NXcode
 	{
 		struct CPerConfig
 		{
-			CConfiguration const &f_Configuration() const;
+			DMibReturnsPart() CConfiguration const &f_Configuration() const;
 
 			CStr f_GetName(CProjectDependency const &_Dependency, ch8 const *_pIdentifier) const;
 
@@ -237,7 +237,7 @@ namespace NMib::NBuildSystem::NXcode
 			CStr mp_DependencyTargetGUID;
 		};
 
-		CStr const &f_GetName() const;
+		DMibReturnsPart() CStr const &f_GetName() const;
 		bool f_IsInternal() const;
 		CStr f_GetIdentity() const;
 		CStr const &f_GetProductRefGroupGUID();
@@ -286,7 +286,7 @@ namespace NMib::NBuildSystem::NXcode
 	{
 		CProject(CSolution *_pSolution);
 
-		CStr const &f_GetName() const;
+		DMibReturnsPart() CStr const &f_GetName() const;
 		CStr f_GetPath() const;
 		CStr const &f_GetGUID();
 		CStr const &f_GetMainGroupGUID();
@@ -334,7 +334,7 @@ namespace NMib::NBuildSystem::NXcode
 
 	struct CSolutionFile
 	{
-		CStr const &f_GetName() const;
+		DMibReturnsPart() CStr const &f_GetName() const;
 		CStr f_GetGroupPath() const;
 
 		TCPointer<CGroup> m_pGroup;
@@ -350,7 +350,7 @@ namespace NMib::NBuildSystem::NXcode
 
 		CSolution(CStr const &_Name);
 
-		CStr const &f_GetName() const;
+		DMibReturnsPart() CStr const &f_GetName() const;
 		void f_FindRecursiveDependencies(CBuildSystem const &_BuildSystem);
 
 		CStr m_Name;
