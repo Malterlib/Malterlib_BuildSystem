@@ -298,7 +298,7 @@ namespace NMib::NBuildSystem
 		CBuildSystemSyntax::CType const *f_GetCanonical(CBuildSystemSyntax::CType const *_pType) const;
 
 		template <typename tf_CType>
-		tf_CType const &f_GetType(CBuildSystemSyntax::CType const *_pType, ch8 const *_pTypeName) const;
+		DMibReturnsReachable() tf_CType const &f_GetType(DMibReturnsReachable() CBuildSystemSyntax::CType const *_pType, ch8 const *_pTypeName) const;
 
 		auto f_GetCanonicalFunctor() const;
 
