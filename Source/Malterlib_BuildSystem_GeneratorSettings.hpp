@@ -99,20 +99,20 @@ namespace NMib::NBuildSystem
 		if (pValue)
 		{
 			if constexpr (NTraits::cIsSame<CType, NEncoding::CEJsonSorted>)
-				ReturnValue = fg_Move(fg_RemoveQualifiers(*pValue));
+				ReturnValue = *pValue;
 			else if constexpr (NTraits::cIsSame<CType, NStr::CStr>)
 			{
 				if (!pValue->f_IsString())
 					CBuildSystem::fs_ThrowError(m_PropertyInfo, "Expected value to be string for '{}'"_f << _Name);
 
-				ReturnValue = fg_Move(fg_RemoveQualifiers(pValue->f_String()));
+				ReturnValue = pValue->f_String();
 			}
 			else if constexpr (NTraits::cIsSame<CType, NContainer::TCVector<NStr::CStr>>)
 			{
 				if (!pValue->f_IsStringArray())
 					CBuildSystem::fs_ThrowError(m_PropertyInfo, "Expected value to be a string array for '{}'"_f << _Name);
 
-				ReturnValue = fg_Move(fg_RemoveQualifiers(pValue->f_StringArray()));
+				ReturnValue = pValue->f_StringArray();
 			}
 			else if constexpr (NTraits::cIsSame<CType, int32>)
 			{
