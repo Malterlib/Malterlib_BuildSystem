@@ -441,6 +441,12 @@ from branch to base that git doesn't track.
   on the branch itself or the default branch: a base branch can be force-pushed, which would orphan commits that only it
   holds.
 
+### Signing and Verification
+
+Before changing a signing policy, updating trusted roots or releasing a bootstrap package, read the relevant guide.
+
+- [Manage trusted roots](Documentation/TrustedRoots.md)
+
 ### Generator State
 A generation deletes the files that the previous generation of its build system generated and it doesn't, from the
 generator states in `GeneratorStates` of the output directory, so an MTool of another version has to read them.
