@@ -216,6 +216,7 @@ namespace NMib::NBuildSystem
 	extern CPropertyKeyReference const gc_ConstKey_Repository_ExtraFetchSpecs;
 	extern CPropertyKeyReference const gc_ConstKey_Repository_Policy;
 	extern CPropertyKeyReference const gc_ConstKey_Repository_ReleasePackage;
+	extern CPropertyKeyReference const gc_ConstKey_Repository_SignatureVerification;
 	extern CPropertyKeyReference const gc_ConstKey_Repository_ApplyPolicy;
 	extern CPropertyKeyReference const gc_ConstKey_Repository_ApplyPolicyPretend;
 	extern CPropertyKeyReference const gc_ConstKey_Repository_BootstrapSource;

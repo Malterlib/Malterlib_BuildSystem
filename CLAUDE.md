@@ -445,6 +445,7 @@ from branch to base that git doesn't track.
 
 Before changing a signing policy, updating trusted roots or releasing a bootstrap package, read the relevant guide.
 
+- [Check binary repositories and understand Git hook verification](Documentation/RepositorySignatures.md)
 - [Manage trusted roots](Documentation/TrustedRoots.md)
 - [Prepare, release and install bootstrap packages](Documentation/BootstrapPackage.md)
 

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include "Malterlib_BuildSystem.h"
+#include "Malterlib_BuildSystem_TrustedRoots.h"
 
 #include <Mib/Process/Platform>
 
@@ -9,29 +10,33 @@ namespace NMib::NBuildSystem
 {
 	namespace
 	{
-		void fg_InstallBinaries(CStr const &_DestinationDirectory)
+		CTime fg_GetBuildTime(CStr const &_Executable)
 		{
-			CStr SourceDirectory = CFile::fs_GetProgramDirectory();
+			NMib::NProcess::CVersionInfo VersionInfo;
+			NProcess::NPlatform::fg_Process_GetVersionInfo(_Executable, VersionInfo);
 
-			CStr MainSourceExecutable = CFile::fs_GetProgramPath();
-			CStr MainDestinationExecutable = _DestinationDirectory / CFile::fs_GetFile(MainSourceExecutable);
+			return VersionInfo.m_BuildTime;
+		}
+
+		// Keep the newer build and return its build time. Store that time as the modification time
+		// so the next install can skip reading version information from the installed executable.
+		CTime fg_InstallBinaries(CStr const &_SourceDirectory, CStr const &_DestinationDirectory)
+		{
+			CStr const &SourceDirectory = _SourceDirectory;
+			CStr MainFile = "MTool" + CFile::mc_ExecutableExtension;
+			CStr MainDestinationExecutable = _DestinationDirectory / MainFile;
+			CTime BuildTime = fg_GetBuildTime(SourceDirectory / MainFile);
 
 			if (CFile::fs_FileExists(MainDestinationExecutable))
 			{
-				auto SourceWriteTime = CFile::fs_GetWriteTime(MainSourceExecutable);
-				if (CFile::fs_GetWriteTime(MainDestinationExecutable) >= SourceWriteTime)
-					return;
+				if (CFile::fs_GetWriteTime(MainDestinationExecutable) == BuildTime)
+					return BuildTime;
 
-				NMib::NProcess::CVersionInfo SourceVersionInfo;
-				NProcess::NPlatform::fg_Process_GetVersionInfo(MainSourceExecutable, SourceVersionInfo);
-
-				NMib::NProcess::CVersionInfo DestinationVersionInfo;
-				NProcess::NPlatform::fg_Process_GetVersionInfo(MainDestinationExecutable, DestinationVersionInfo);
-
-				if (DestinationVersionInfo.f_GetFullVersion() > SourceVersionInfo.f_GetFullVersion())
+				CTime InstalledBuildTime = fg_GetBuildTime(MainDestinationExecutable);
+				if (InstalledBuildTime.f_IsValid() && (!BuildTime.f_IsValid() || InstalledBuildTime >= BuildTime))
 				{
-					CFile::fs_SetWriteTime(MainDestinationExecutable, SourceWriteTime);
-					return;
+					CFile::fs_SetWriteTime(MainDestinationExecutable, InstalledBuildTime);
+					return InstalledBuildTime;
 				}
 			}
 
@@ -75,7 +80,6 @@ namespace NMib::NBuildSystem
 				}
 			;
 
-			fTryCopy("MTool" + CFile::mc_ExecutableExtension);
 			fTryCopy("MalterlibHelper" + CFile::mc_ExecutableExtension);
 #if defined(DPlatformFamily_macOS)
 			fTryCopy("MalterlibOverrideMalloc.dylib");
@@ -84,6 +88,14 @@ namespace NMib::NBuildSystem
 			fTryCopy("bsdtar" + CFile::mc_ExecutableExtension);
 			fTryCopy("zstd" + CFile::mc_ExecutableExtension);
 			fTryCopy("Bootstrap.version");
+
+			// Copy MTool last so an interrupted copy of its dependencies is retried.
+			fTryCopy(MainFile);
+			CFile::fs_SetAttributes(MainDestinationExecutable, CFile::fs_GetAttributes(MainDestinationExecutable) | EFileAttrib_Executable);
+			if (BuildTime.f_IsValid())
+				CFile::fs_SetWriteTime(MainDestinationExecutable, BuildTime);
+
+			return BuildTime;
 		}
 	}
 
@@ -98,7 +110,7 @@ namespace NMib::NBuildSystem
 			co_return {};
 
 		auto BlockingActorCheckout = fg_BlockingActor();
-		co_await BlockingActorCheckout.f_Actor().f_Bind<fg_InstallBinaries>(CFile::fs_GetUserHomeDirectory() / ".Malterlib/bin");
+		co_await BlockingActorCheckout.f_Actor().f_Bind<fg_InstallBinaries>(CFile::fs_GetProgramDirectory(), fg_GetMalterlibUserDirectory() / "bin");
 
 		mp_bGlobalMToolAlreadySetup.f_Exchange(true);
 
@@ -122,7 +134,7 @@ namespace NMib::NBuildSystem
 				{
 					CStr SourceDirectory = CFile::fs_GetProgramDirectory();
 					CStr BootstrapVersion = CFile::fs_ReadStringFromFile(SourceDirectory / "Bootstrap.version", true).f_Trim();
-					fg_InstallBinaries(CFile::fs_GetUserHomeDirectory() / (".Malterlib/bootstrap/{}"_f << BootstrapVersion));
+					fg_InstallBinaries(SourceDirectory, fg_GetMalterlibUserDirectory() / ("bootstrap/{}"_f << BootstrapVersion));
 				}
 			)
 		;
@@ -130,5 +142,44 @@ namespace NMib::NBuildSystem
 		mp_bBootstrapMToolAlreadySetup.f_Exchange(true);
 
 		co_return {};
+	}
+
+	// Return the path to the newest installed verifier seen by this command across bootstrap versions.
+	TCFuture<CStr> CBuildSystem::f_InstallSignatureVerifier(CStr _SourceDirectory) const
+	{
+		auto Subscription = co_await mp_SetupGlobalMToolSequencer.f_Sequence();
+
+		auto BlockingActorCheckout = fg_BlockingActor();
+		auto Installed = co_await
+			(
+				g_Dispatch(BlockingActorCheckout) / [_SourceDirectory]
+				{
+					CStr Version = CStr::fs_ToStr(mc_MToolVersion);
+					if (CStr File = _SourceDirectory / "Bootstrap.version"; CFile::fs_FileExists(File))
+						Version = CFile::fs_ReadStringFromFile(File, true).f_Trim();
+
+					CStr Directory = fg_GetMalterlibUserDirectory() / "bootstrap" / Version;
+					CTime BuildTime = fg_InstallBinaries(_SourceDirectory, Directory);
+
+					return CSignatureVerifier{.m_File = Directory / ("MTool" + CFile::mc_ExecutableExtension), .m_BuildTime = BuildTime};
+				}
+			)
+		;
+
+		// Skip only the redundant install in f_SetupBootstrapMTool. A later call to f_InstallSignatureVerifier can install from this directory again.
+		if (_SourceDirectory == CFile::fs_GetProgramDirectory())
+			mp_bBootstrapMToolAlreadySetup.f_Exchange(true);
+
+		if (!mp_SignatureVerifier.m_File || (Installed.m_BuildTime.f_IsValid() && Installed.m_BuildTime > mp_SignatureVerifier.m_BuildTime))
+			mp_SignatureVerifier = Installed;
+
+		co_return mp_SignatureVerifier.m_File;
+	}
+
+	TCFuture<CStr> CBuildSystem::f_GetSignatureVerifier() const
+	{
+		auto Subscription = co_await mp_SetupGlobalMToolSequencer.f_Sequence();
+
+		co_return mp_SignatureVerifier.m_File;
 	}
 }

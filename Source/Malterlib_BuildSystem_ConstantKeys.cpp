@@ -217,6 +217,7 @@ namespace NMib::NBuildSystem
 	constexpr CPropertyKeyReference const gc_ConstKey_Repository_ExtraFetchSpecs(EPropertyType_Repository, gc_Str<"ExtraFetchSpecs">);
 	constexpr CPropertyKeyReference const gc_ConstKey_Repository_Policy(EPropertyType_Repository, gc_Str<"Policy">);
 	constexpr CPropertyKeyReference const gc_ConstKey_Repository_ReleasePackage(EPropertyType_Repository, gc_Str<"ReleasePackage">);
+	constexpr CPropertyKeyReference const gc_ConstKey_Repository_SignatureVerification(EPropertyType_Repository, gc_Str<"SignatureVerification">);
 	constexpr CPropertyKeyReference const gc_ConstKey_Repository_ApplyPolicy(EPropertyType_Repository, gc_Str<"ApplyPolicy">);
 	constexpr CPropertyKeyReference const gc_ConstKey_Repository_ApplyPolicyPretend(EPropertyType_Repository, gc_Str<"ApplyPolicyPretend">);
 	constexpr CPropertyKeyReference const gc_ConstKey_Repository_BootstrapSource(EPropertyType_Repository, gc_Str<"BootstrapSource">);
@@ -506,6 +507,7 @@ namespace NMib::NBuildSystem
 		o_StringCache.f_AddConstantString(gc_ConstKey_Repository_ExtraFetchSpecs);
 		o_StringCache.f_AddConstantString(gc_ConstKey_Repository_Policy);
 		o_StringCache.f_AddConstantString(gc_ConstKey_Repository_ReleasePackage);
+		o_StringCache.f_AddConstantString(gc_ConstKey_Repository_SignatureVerification);
 		o_StringCache.f_AddConstantString(gc_ConstKey_Repository_ApplyPolicy);
 		o_StringCache.f_AddConstantString(gc_ConstKey_Repository_ApplyPolicyPretend);
 		o_StringCache.f_AddConstantString(gc_ConstKey_Repository_BootstrapSource);

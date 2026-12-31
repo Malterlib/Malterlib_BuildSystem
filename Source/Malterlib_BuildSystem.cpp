@@ -255,6 +255,12 @@ namespace NMib::NBuildSystem
 		return mp_BaseDir.f_String();
 	}
 
+	// A partial load can still update repositories to obtain missing settings.
+	bool CBuildSystem::f_LoadFailed() const
+	{
+		return mp_bLoadFailed;
+	}
+
 	void CBuildSystem::f_SetGeneratorInterface(ICGeneratorInterface *_pInterface) const
 	{
 		mp_pGeneratorInterface = _pInterface;

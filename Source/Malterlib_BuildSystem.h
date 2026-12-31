@@ -33,6 +33,8 @@ namespace NMib::NBuildSystem
 #include "Malterlib_BuildSystem_ParallelForEach.h"
 #include "Malterlib_BuildSystem_ValuePotentiallyByRef.h"
 #include "Malterlib_BuildSystem_Preprocessor.h"
+#include "Malterlib_BuildSystem_RepositorySignatures.h"
+#include "Malterlib_BuildSystem_SignaturePolicy.h"
 
 namespace NMib::NBuildSystem
 {
@@ -49,6 +51,14 @@ namespace NMib::NBuildSystem
 	// The member functions run to completion: the build system runs on concurrent actors, and each command joins what it starts
 	struct DMibRunsToCompletion CBuildSystem : public NConcurrency::CAllowUnsafeThis
 	{
+		struct CSignatureVerifier
+		{
+			NStr::CStr m_File;
+			NTime::CTime m_BuildTime;
+		};
+
+		using FOutputConsole = NFunction::TCFunction<void (NStr::CStr const &_Output, bool _bError)>;
+
 		enum ERetry
 		{
 			ERetry_None
@@ -318,6 +328,8 @@ namespace NMib::NBuildSystem
 		inline_always CGenerateSettings const &f_GetGenerateSettings() const;
 		inline_always CGenerateOptions const &f_GetGenerateOptions() const;
 		NStr::CStr const &f_GetBaseDir() const;
+		bool f_LoadFailed() const;
+		bool f_IsSigningRepositories() const;
 		auto f_AddGeneratedFile(NStr::CStr const &_File, NStr::CStr const &_Data, NStr::CStr const &_Workspace, bool &_bWasCreated, EGeneratedFileFlag _Flags = EGeneratedFileFlag_None) const
 			-> bool
 		;
@@ -632,6 +644,10 @@ namespace NMib::NBuildSystem
 			-> NConcurrency::TCUnsafeFuture<ERetry>
 		;
 
+		auto f_Action_Repository_Sign(CGenerateOptions const &_GenerateOptions, CRepoFilter const &_Filter, NContainer::TCVector<NStr::CStr> const &_SignCommand)
+			-> NConcurrency::TCUnsafeFuture<ERetry>
+		;
+		NConcurrency::TCUnsafeFuture<ERetry> f_Action_Repository_VerifySignatures(CGenerateOptions const &_GenerateOptions, CRepoFilter const &_Filter, bool _bRequireClean);
 		auto f_Action_Repository_CheckLicense
 			(
 				CGenerateOptions const &_GenerateOptions
@@ -720,6 +736,10 @@ namespace NMib::NBuildSystem
 
 		NConcurrency::TCFuture<void> f_SetupGlobalMTool() const;
 		NConcurrency::TCFuture<void> f_SetupBootstrapMTool() const;
+		NConcurrency::TCFuture<NStr::CStr> f_InstallSignatureVerifier(NStr::CStr _SourceDirectory) const;
+		NConcurrency::TCFuture<NStr::CStr> f_GetSignatureVerifier() const;
+		void f_SetSignatureTrust(NStorage::TCSharedPointer<CSignatureTrust const> const &_pTrust);
+		NStorage::TCSharedPointer<CSignatureTrust const> const &f_GetSignatureTrust() const;
 
 		static auto fs_GetVisualStudioVersions(NStr::CStr &o_Errors, NStr::CStr const &_ProgramData = fg_GetSys()->f_GetEnvironmentVariable("ProgramData"))
 			-> NContainer::TCMap<uint32, CVisualStudioVersion>
@@ -1149,6 +1169,8 @@ namespace NMib::NBuildSystem
 		CBuildSystemData::CImportData fp_ExpandImportCMake_FromGeneratedDirectory(CEntity &_Entity, CBuildSystemData &_BuildSystemData, NStr::CStr const &_Directory) const;
 		void fp_TracePropertyEval(bool _bSuccess, CEntity const &_Entity, CPropertyKey const &_PropertyKey, CProperty const &_Property, NEncoding::CEJsonSorted const &_Value) const;
 
+		NConcurrency::TCUnsafeFuture<void> fp_WriteProposedSignaturePolicies();
+		NConcurrency::TCUnsafeFuture<NStorage::TCUniquePointer<CBuildSystemLock>> fp_LockRepositories();
 		NConcurrency::TCUnsafeFuture<ERetry> fp_HandleRepositories(NContainer::TCMap<CPropertyKey, NEncoding::CEJsonSorted> const &_Values);
 		void fp_SetBaseBranch(NStr::CStr const &_Branch, NStr::CStr const &_BaseBranch);
 		void fp_CheckStrictUserSettings();
@@ -1217,7 +1239,7 @@ namespace NMib::NBuildSystem
 		mutable NStorage::TCOptional<NPerforce::CPerforceIgnore::CRegistrySettings> mp_PerforceRegistry; // Cached for the duration of the run.
 		mutable NContainer::TCSet<NStr::CStr> mp_UsedPerforceRegistrySettings;                           // Access under mp_PerforceRegistryLock.
 
-		NFunction::TCFunction<void (NStr::CStr const &_Output, bool _bError)> mp_fOutputConsole;
+		FOutputConsole mp_fOutputConsole;
 
 		NContainer::TCMap<NStr::CStr, CBuiltinFunction> mp_BuiltinFunctions;
 		mutable NContainer::TCMap<CPropertyKey, CTypeWithPosition> mp_BuiltinVariablesDefinitions;
@@ -1228,6 +1250,9 @@ namespace NMib::NBuildSystem
 		umint mp_MaxRepoWidth = 0;
 		bool mp_bNoReconcileOptions = false;
 		bool mp_bForceUpdate = false;
+		bool mp_bSigningRepositories = false;                                                     // Defer verification to repo-sign so the old policy cannot quarantine new files
+		bool mp_bLoadFailed = false;                                                              // Only part of the build system loaded
+		NContainer::TCMap<NStr::CStr, CSignatureVerificationConfig> mp_ProposedSignaturePolicies; // Keyed by repository directory
 		bool mp_bSingleThreaded = false;
 		bool mp_bApplyRepoPolicy = false;
 		bool mp_bApplyRepoPolicyPretend = true;
@@ -1288,6 +1313,8 @@ namespace NMib::NBuildSystem
 		mutable NAtomic::TCAtomic<umint> mp_LogSequence;
 
 		mutable NConcurrency::CSequencer mp_SetupGlobalMToolSequencer{"Setup global MTool"};
+		mutable CSignatureVerifier mp_SignatureVerifier; // Access under mp_SetupGlobalMToolSequencer
+		NStorage::TCSharedPointer<CSignatureTrust const> mp_pSignatureTrust;
 
 		NFile::EFileAttrib mp_SupportedAttributes = NFile::CFile::fs_GetSupportedAttributes();
 		NFile::EFileAttrib mp_ValidAttributes = NFile::CFile::fs_GetValidAttributes();

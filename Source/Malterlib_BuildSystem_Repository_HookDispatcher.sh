@@ -219,6 +219,38 @@ else
 	done
 fi
 
+# Run the installed verifier before other hook scripts. The worktree copy of MTool may itself need verification.
+# During update-repos, MTool checks the repository after Git finishes.
+VerifySignatures()
+{
+	local VerifierFile="$GIT_COMMON/malterlib/signature-verifier"
+	local Verifier
+
+	if ! [ -f "$VerifierFile" ]; then
+		return 0
+	fi
+
+	case " ${MalterlibInvocationCommands:-} " in
+		*" handle-repos "*)
+			return 0
+			;;
+	esac
+
+	Verifier="$(cat "$VerifierFile")"
+	if ! [ -x "$Verifier" ]; then
+		echo "The signature verifier '$Verifier' is missing or not executable. Run ./mib update-repos" >&2
+		return 1
+	fi
+
+	MToolIsMalterlib=true "$Verifier" repo-verify-signatures --root "$(git rev-parse --show-toplevel)" < /dev/null
+}
+
+case "$HOOK_TYPE" in
+	post-checkout|post-merge|post-rewrite)
+		VerifySignatures
+		;;
+esac
+
 if [ -d "$WORKTREE_HOOK_DIR" ]; then
 	# Some hook types (pre-push, pre-receive, post-receive, proc-receive,
 	# reference-transaction) receive protocol data on stdin. If we piped

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Malterlib_BuildSystem_SignaturePolicy.h"
 #include "Malterlib_BuildSystem_BootstrapPackage.h"
 #include "Malterlib_BuildSystem.h"
 #include "Malterlib_BuildSystem_RepositoryEditor.h"
@@ -184,6 +185,7 @@ namespace NMib::NBuildSystem::NRepository
 		bool m_bCheckLicense = false;
 		bool m_bPerforceRoot = false;      // The made-up entry of a Perforce root, whose files are listed without git
 		TCOptional<CHooksConfig> m_HookConfig;
+		TCOptional<CSignatureVerificationConfig> m_SignatureVerification;
 		TCOptional<CRepoCommitOptions> m_RepoCommitOptions;
 	};
 
@@ -753,6 +755,8 @@ namespace NMib::NBuildSystem::NRepository
 	DMibRunsToCompletion TCFuture<void> fg_UpdateRemotes(CBuildSystem &_BuildSystem, CFilteredRepos const &_FilteredRepositories, CStr const &_ExtraMessage = {});
 	TCMap<CStr, CStr> fg_FetchEnvironment(CBuildSystem const &_BuildSystem);
 
+	DMibRunsToCompletion TCUnsafeFuture<void> fg_PrepareSignatureVerification(CBuildSystem &_BuildSystem, TCVector<TCMap<CStr, CReposLocation>> const &_Repos);
+	DMibRunsToCompletion TCUnsafeFuture<void> fg_VerifyUpdatedRepository(CBuildSystem &_BuildSystem, CRepository const &_Repo);
 	auto fg_GetFilteredRepos
 		(
 			CBuildSystem::CRepoFilter const &_Filter

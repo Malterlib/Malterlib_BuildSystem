@@ -1718,7 +1718,7 @@ namespace NMib::NBuildSystem
 			// conditional logic because it compares against parsed GitConfig state.
 			auto fGetLfsCustomTransferConfigPairs = [&]() -> TCVector<TCTuple<CStr, CStr>>
 				{
-					auto GlobalMibExecutable = CFile::fs_GetUserHomeDirectory() / (".Malterlib/bin/mib" + CFile::mc_ExecutableExtension);
+					auto GlobalMibExecutable = fg_GetMalterlibUserDirectory() / ("bin/mib" + CFile::mc_ExecutableExtension);
 					TCVector<TCTuple<CStr, CStr>> Pairs;
 					Pairs.f_Insert({gc_Str<"lfs.customtransfer.malterlib-release.path">.m_Str, GlobalMibExecutable});
 					Pairs.f_Insert({gc_Str<"lfs.customtransfer.malterlib-release.args">.m_Str, gc_Str<"lfs-release-store">.m_Str});
@@ -3970,7 +3970,7 @@ namespace NMib::NBuildSystem
 					co_await _BuildSystem.f_SetupGlobalMTool();
 
 					auto &CustomTransfer = GitConfig.m_MalterlibCustomTransfer;
-					auto GlobalMibExecutable = CFile::fs_GetUserHomeDirectory() / (".Malterlib/bin/mib" + CFile::mc_ExecutableExtension);
+					auto GlobalMibExecutable = fg_GetMalterlibUserDirectory() / ("bin/mib" + CFile::mc_ExecutableExtension);
 
 					bool bChangedConfig = false;
 
@@ -4897,6 +4897,34 @@ namespace NMib::NBuildSystem
 					if (!_BuildSystem.f_EvalCondition(ChildEntity, ChildEntityData.m_Condition, ChildEntityData.m_DebugFlags & EPropertyFlag_TraceCondition))
 						continue;
 
+					// Ignoring a policy error could disable verification. A partial load may still need
+					// a repository update to fetch missing settings before the policy can be evaluated.
+					TCOptional<CSignatureVerificationConfig> SignatureVerification;
+					bFatalError = true;
+					try
+					{
+						CBuildSystemPropertyInfo PropertyInfo;
+						auto Json = _BuildSystem.f_EvaluateEntityPropertyNoDefault(ChildEntity, gc_ConstKey_Repository_SignatureVerification, PropertyInfo);
+						if (Json.f_Get().f_IsValid() && !Json.f_Get().f_IsObject())
+							_BuildSystem.fs_ThrowError(PropertyInfo, ChildEntityData.m_Position, "Repository.SignatureVerification must be an object");
+
+						try
+						{
+							if (Json.f_Get().f_IsValid())
+								SignatureVerification = CSignatureVerificationConfig::fs_FromJson(Json.f_Get(), ChildEntity.f_GetKeyName());
+						}
+						catch (CException const &_Exception)
+						{
+							_BuildSystem.fs_ThrowError(PropertyInfo, ChildEntityData.m_Position, _Exception.f_GetErrorStr());
+						}
+					}
+					catch (CException const &)
+					{
+						if (!_BuildSystem.f_LoadFailed())
+							throw;
+					}
+					bFatalError = bIncludeReleasePackage;
+
 					CBuildSystemPropertyInfo PropertyInfoLocation;
 					CStr Location = _BuildSystem.f_EvaluateEntityPropertyString(ChildEntity, gc_ConstKey_Repository_Location, PropertyInfoLocation, CStr());
 
@@ -4988,6 +5016,7 @@ namespace NMib::NBuildSystem
 					Repo.m_bLeaveWhenRemoved = ReconcileRemovedStr == "Leave";
 					Repo.m_bFormat = bFormat;
 					fg_ParseTidySettings(TidyJson, Repo);
+					Repo.m_SignatureVerification = fg_Move(SignatureVerification);
 					Repo.m_bBootstrapSource = bBootstrapSource;
 
 					if (GitIgnoreTypeStr == "GitInfoExclude")
@@ -5008,6 +5037,15 @@ namespace NMib::NBuildSystem
 								Config.m_Hooks[HookType] = fg_Move(HookFiles);
 						}
 						Config.m_HelperFiles = _BuildSystem.f_EvaluateEntityPropertyStringArray(ChildEntity, gc_ConstKey_Repository_HookHelperFiles, TCVector<CStr>());
+					}
+
+					// The dispatcher verifies signatures even when no other hook scripts are configured.
+					if (Repo.m_SignatureVerification)
+					{
+						if (!Repo.m_HookConfig)
+							Repo.m_HookConfig = CHooksConfig();
+						for (auto pType : {"post-checkout", "post-merge", "post-rewrite"})
+							Repo.m_HookConfig->m_Hooks[pType];
 					}
 
 					if (bIncludeRepoCommit)
@@ -5406,6 +5444,18 @@ namespace NMib::NBuildSystem
 		return f_EvaluateEntityPropertyBool(mp_Data.m_RootEntity, gc_ConstKey_MalterlibRepositoryLfsDedup, true);
 	}
 
+	// Host tools and target builds share the checkout, so repository updates wait for one another.
+	TCUnsafeFuture<TCUniquePointer<CBuildSystemLock>> CBuildSystem::fp_LockRepositories()
+	{
+		co_return co_await f_Lock
+			(
+				f_GetBaseDir() / "BuildSystem/.mib_repositories_lock"
+				, "update of the repositories in '{}'"_f << f_GetBaseDir()
+				, CBuildSystemLockSettings{.m_Wait = EBuildSystemLockWait::mc_Wait, .m_Timeout = mp_GenerateOptions.m_LockSettings.m_Timeout}
+			)
+		;
+	}
+
 	TCUnsafeFuture<CBuildSystem::ERetry> CBuildSystem::fp_HandleRepositories(TCMap<CPropertyKey, CEJsonSorted> const &_Values)
 	{
 		co_await ECoroutineFlag_CaptureMalterlibExceptions;
@@ -5418,17 +5468,11 @@ namespace NMib::NBuildSystem
 
 		auto BaseDir = f_GetBaseDir();
 
-		// The commands of every build system of the checkout update its repositories, as builds that build host tools do, so
-		// they wait for each other instead of refusing
-		auto pRepositoriesLock = co_await f_Lock
-			(
-				BaseDir / "BuildSystem/.mib_repositories_lock"
-				, "update of the repositories in '{}'"_f << BaseDir
-				, CBuildSystemLockSettings{.m_Wait = EBuildSystemLockWait::mc_Wait, .m_Timeout = mp_GenerateOptions.m_LockSettings.m_Timeout}
-			)
-		;
+		auto pRepositoriesLock = co_await fp_LockRepositories();
 
 		TCVector<TCMap<CStr, CReposLocation>> ReposOrdered = fg_GetRepos(*this, mp_Data, mp_bApplyRepoPolicy ? EGetRepoFlag::mc_IncludePolicy : EGetRepoFlag::mc_None);
+
+		co_await fg_PrepareSignatureVerification(*this, ReposOrdered);
 
 		TCMap<CStr, CRepository const *> AllRepositories;
 
@@ -5728,9 +5772,8 @@ namespace NMib::NBuildSystem
 
 									auto RepoDone = co_await fg_AsyncDestroy(Launches.f_RepoDoneSubscription());
 
-									if
-									(
-										co_await fg_HandleRepository
+									// A failed update may already have changed the worktree.
+									auto Handled = co_await fg_HandleRepository
 										(
 											Launches
 											, ReposDirectory
@@ -5745,7 +5788,14 @@ namespace NMib::NBuildSystem
 											, mp_GenerateOptions.m_bStash
 											, VerifyHookRepository
 										)
-									)
+										.f_Wrap()
+									;
+									co_await fg_VerifyUpdatedRepository(*this, _Repo);
+
+									if (!Handled)
+										co_return Handled.f_GetException();
+
+									if (*Handled)
 									{
 										bChanged.f_Exchange(true);
 										{
@@ -6195,6 +6245,38 @@ namespace NMib::NBuildSystem
 			}
 		}
 
+		// Collect proposals on the final pass. Another update could change the settings or reset the worktree.
+		mp_ProposedSignaturePolicies.f_Clear();
+		for (auto &Repos : ReposOrdered)
+		{
+			for (auto &ReposLocation : Repos)
+			{
+				for (auto &Repo : ReposLocation.m_Repositories)
+				{
+					if (Repo.m_SignatureVerification && CFile::fs_FileExists(Repo.m_Location / ".git"))
+						mp_ProposedSignaturePolicies[Repo.m_Location] = *Repo.m_SignatureVerification;
+				}
+			}
+		}
+
 		co_return ERetry_None;
+	}
+
+	// Write only after settings validation succeeds so a failed load leaves existing proposals intact.
+	TCUnsafeFuture<void> CBuildSystem::fp_WriteProposedSignaturePolicies()
+	{
+		co_await ECoroutineFlag_CaptureMalterlibExceptions;
+
+		if (mp_ProposedSignaturePolicies.f_IsEmpty())
+			co_return {};
+
+		auto pRepositoriesLock = co_await fp_LockRepositories();
+		for (auto const &Policy : mp_ProposedSignaturePolicies.f_Entries())
+		{
+			if (fg_WriteProposedSignaturePolicy(Policy.f_Key(), Policy.f_Value()))
+				f_OutputConsole("{}: Updated {}\n"_f << fg_RelativeToBase(Policy.f_Key(), f_GetBaseDir()) << Policy.f_Value().m_ProposedManifestPath);
+		}
+
+		co_return {};
 	}
 }

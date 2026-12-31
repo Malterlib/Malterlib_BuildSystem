@@ -486,6 +486,7 @@ namespace NMib::NBuildSystem
 
 			if (pFistError)
 			{
+				mp_bLoadFailed = true;
 				auto Result = co_await fg_CallSafe
 					(
 						[&]() -> TCUnsafeFuture<ERetry>
@@ -542,6 +543,8 @@ namespace NMib::NBuildSystem
 
 		// Only once nothing is left to update: a setting can be declared in a repository that update-repos hasn't cloned yet
 		fp_CheckStrictUserSettings();
+
+		co_await fp_WriteProposedSignaturePolicies();
 
 		co_return ERetry_None;
 	}

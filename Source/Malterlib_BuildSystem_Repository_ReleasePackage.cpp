@@ -4,6 +4,7 @@
 #include "Malterlib_BuildSystem.h"
 #include "Malterlib_BuildSystem_BootstrapPackage.h"
 #include "Malterlib_BuildSystem_Repository.h"
+#include "Malterlib_BuildSystem_RepositorySignatures.h"
 
 #include <Mib/CommandLine/AnsiEncodingParse>
 #include <Mib/CommandLine/TableRenderer>
@@ -554,6 +555,15 @@ namespace NMib::NBuildSystem
 					auto Package = fg_FindBootstrapPackage(Remotes, Repo.m_Location);
 					if (!Package)
 						continue;
+
+					// Verify the repository before signing its bootstrap file list. The legacy unsigned list cannot authorize a new release.
+					if (Repo.m_SignatureVerification)
+					{
+						auto Trust = CSignatureTrust::fs_Load();
+						auto Result = co_await fg_VerifyRepositorySignatures(Repo.m_Location, CSignatureVerificationState::fs_FromConfig(*Repo.m_SignatureVerification), Trust.m_Roots, {});
+						if (!Result.f_Succeeded())
+							co_return DMibErrorInstance("Cannot prepare package. Verification failed for '{}'.\n{}"_f << Repo.m_Location << fg_DescribeSignatureErrors(Result));
+					}
 
 					co_await fg_PrepareBootstrapPackage(Repo.m_Location, *Package, _Options.m_SignCommand, fOutput);
 
