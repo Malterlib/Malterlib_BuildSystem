@@ -60,6 +60,13 @@ namespace NMib::NBuildSystem
 			, ERetry_Relaunch_NoReconcileOptions
 		};
 
+		struct CReleasePackageOptions
+		{
+			bool m_bPretend = false;                        // Build without publishing. Verify packages with a Bootstrap setting.
+			bool m_bPrepare = false;                        // Write the bootstrap file list instead of building the archive
+			NContainer::TCVector<NStr::CStr> m_SignCommand; // MalterlibCloud path and arguments, or empty to leave the list unsigned
+		};
+
 		struct CRepoFilter
 		{
 			static CRepoFilter fs_ParseParams(NEncoding::CEJsonSorted const &_Params);
@@ -619,6 +626,7 @@ namespace NMib::NBuildSystem
 			(
 				CGenerateOptions const &_GenerateOptions
 				, CRepoFilter const &_Filter
+				, CReleasePackageOptions const &_Options
 				, NStorage::TCSharedPointer<NConcurrency::CCommandLineControl> const &_pCommandLine
 			)
 			-> NConcurrency::TCUnsafeFuture<ERetry>

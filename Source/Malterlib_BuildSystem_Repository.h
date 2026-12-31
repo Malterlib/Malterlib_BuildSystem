@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "Malterlib_BuildSystem_BootstrapPackage.h"
 #include "Malterlib_BuildSystem.h"
 #include "Malterlib_BuildSystem_RepositoryEditor.h"
 #include <Mib/Process/ProcessLaunch>
@@ -42,12 +43,23 @@ namespace NMib::NBuildSystem::NRepository
 
 	struct CReleasePackage
 	{
+		struct CBootstrap
+		{
+			auto operator <=> (CBootstrap const &_Right) const noexcept = default;
+
+			NBootstrapPackage::CIdentity m_Identity;
+			TCVector<CStr> m_SignatureCAs; // Files with the trusted roots
+			TCVector<CStr> m_PostQuantumCAs;
+			TCVector<CStr> m_TimestampCAs;
+		};
+
 		struct CPackage
 		{
 			CStr m_PackageName;
 			TCVector<CStr> m_Files;
 			TCVector<CStr> m_CompressArguments;
 			CStr m_MToolFile; // Empty when the package has no MTool to check
+			TCOptional<CBootstrap> m_Bootstrap;
 			uint32 m_MToolVersion = 0;
 			bool m_bCompress = false;
 		};
@@ -728,6 +740,7 @@ namespace NMib::NBuildSystem::NRepository
 	CStr fg_GetComparisonBranch(CStr const &_RepoLocation, CStr const &_Remote, CStr const &_DefaultBranch, CStr const &_BaseBranch);
 	CStr fg_RelativeToBase(CStr const &_Path, CStr const &_BaseDir);
 	TCFuture<CStr> fg_LaunchBsdTar(TCVector<CStr> _Params, CStr _WorkingDirectory);
+	TCFuture<void> fg_LaunchSignCommand(TCVector<CStr> _SignCommand, TCVector<CStr> _Params, CStr _File);
 	auto fg_GetRepositoryPinLocation(CRepository const &_Repo, TCMap<CStr, CRepository const *> const &_RepositoryByLocation, CStateHandler &_StateHandler, CStr const &_BaseDir)
 		-> CRepositoryPinLocation
 	;

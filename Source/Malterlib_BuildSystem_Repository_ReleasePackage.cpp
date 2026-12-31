@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
 #include "Malterlib_BuildSystem.h"
+#include "Malterlib_BuildSystem_BootstrapPackage.h"
 #include "Malterlib_BuildSystem_Repository.h"
 
 #include <Mib/CommandLine/AnsiEncodingParse>
@@ -31,6 +32,35 @@ namespace NMib::NBuildSystem
 			;
 
 			co_return (co_await ProcessLaunch(&CProcessLaunchActor::f_LaunchSimple, fg_Move(SimpleLaunch))).f_GetStdOut();
+		}
+
+		// _SignCommand contains the MalterlibCloud executable followed by options such as --authority.
+		TCFuture<void> fg_LaunchSignCommand(TCVector<CStr> _SignCommand, TCVector<CStr> _Params, CStr _File)
+		{
+			if (_SignCommand.f_IsEmpty())
+				co_return DMibErrorInstance("Specify the path to MalterlibCloud in --sign-command");
+
+			// MalterlibCloud expects the command name before its options.
+			TCVector<CStr> Params{"--code-signing-manager-sign-files"};
+			for (umint iParam = 1; iParam < _SignCommand.f_GetLen(); ++iParam)
+				Params.f_InsertLast(_SignCommand[iParam]);
+			Params.f_Insert(_Params);
+			Params.f_Insert({"--input", _File});
+
+			TCActor<CProcessLaunchActor> ProcessLaunch = fg_Construct();
+			auto Destroy = co_await fg_AsyncDestroy(ProcessLaunch);
+			co_await
+				(
+					ProcessLaunch
+					(
+						&CProcessLaunchActor::f_LaunchSimple
+						, CProcessLaunchActor::CSimpleLaunch(_SignCommand[0], Params, CFile::fs_GetPath(_File), CProcessLaunchActor::ESimpleLaunchFlag_GenerateExceptionOnNonZeroExitCode)
+					)
+					% ("Cannot sign '{}'"_f << _File)
+				)
+			;
+
+			co_return {};
 		}
 	}
 
@@ -248,9 +278,131 @@ namespace NMib::NBuildSystem
 			co_return bDeletedOld;
 		}
 
-		TCFuture<void> fg_ReleasePackage(CStr _RepoDir, NRepository::CRemoteProperties _RemoteProperties, NFunction::TCFunction<void (NStr::CStr const &_Output, bool _bError)> _fOutput)
+		using FOutput = NFunction::TCFunction<void (NStr::CStr const &_Output, bool _bError)>;
+
+		struct CBuiltPackage
+		{
+			CStr m_Name;
+			CStr m_File;
+			CActorSubscription m_Cleanup;
+		};
+
+		// Keep the returned cleanup subscription alive until the upload finishes.
+		TCFuture<CBuiltPackage> fg_BuildPackage(CStr _RepoDir, NRepository::CReleasePackage::CPackage _Package)
+		{
+			CBuiltPackage Built{.m_Name = _Package.m_PackageName};
+
+			if (!_Package.m_bCompress)
+			{
+				if (_Package.m_Bootstrap)
+					co_return DMibErrorInstance("Bootstrap package {} requires compression"_f << _Package.m_PackageName);
+
+				if (_Package.m_Files.f_GetLen() != 1)
+					co_return DMibErrorInstance("An uncompressed package requires exactly one file. Received {vs}"_f << _Package.m_Files);
+
+				Built.m_File = _Package.m_Files[0];
+				if (!CFile::fs_FileExists(Built.m_File, EFileAttrib_File))
+					co_return DMibErrorInstance("Missing file '{}' in package {}"_f << Built.m_File << _Package.m_PackageName);
+
+				co_return fg_Move(Built);
+			}
+
+			CStr Directory = CFile::fs_GetUserHomeDirectory() / ".Malterlib/temp" / fg_FastRandomID();
+			Built.m_File = Directory / _Package.m_PackageName;
+			Built.m_Cleanup = g_BlockingActorSubscription / [Directory]
+				{
+					if (CFile::fs_FileExists(Directory))
+						CFile::fs_DeleteDirectoryRecursive(Directory);
+				}
+			;
+
+			auto BlockingActor = fg_BlockingActor();
+			co_await
+				(
+					g_Dispatch(BlockingActor) / [Directory]
+					{
+						CFile::fs_CreateDirectory(Directory);
+					}
+				)
+			;
+
+			TCVector<CStr> Params{"-cf", Built.m_File};
+			if (_Package.m_Bootstrap)
+				Params.f_Insert({"--no-mac-metadata", "--no-xattrs"}); // macOS metadata would add unsigned entries.
+			Params.f_Insert(_Package.m_CompressArguments);
+			Params.f_Insert("--");
+			if (_Package.m_Bootstrap)
+			{
+				for (auto const &File : NBootstrapPackage::fg_GetSignedContentsFileNames())
+				{
+					if (!CFile::fs_FileExists(_RepoDir / File, EFileAttrib_File))
+						co_return DMibErrorInstance("Missing file '{}' in package {}"_f << File << _Package.m_PackageName);
+
+					Params.f_InsertLast(File);
+				}
+			}
+			Params.f_Insert(_Package.m_Files);
+			co_await NRepository::fg_LaunchBsdTar(Params, _RepoDir);
+
+			if (_Package.m_Bootstrap)
+			{
+				auto Roots = co_await
+					(
+						g_Dispatch(BlockingActor)
+						/ [Bootstrap = *_Package.m_Bootstrap]
+						{
+							// An empty list of timestamp roots would select the system trust store
+							if (Bootstrap.m_SignatureCAs.f_IsEmpty() || Bootstrap.m_PostQuantumCAs.f_IsEmpty() || Bootstrap.m_TimestampCAs.f_IsEmpty())
+								DMibError("SignatureCAs, PostQuantumCAs and TimestampCAs must each list at least one file");
+
+							return CTrustedRoots::fs_FromFiles(Bootstrap.m_SignatureCAs, Bootstrap.m_PostQuantumCAs, Bootstrap.m_TimestampCAs);
+						}
+						% ("Cannot read the trusted roots of package {}"_f << _Package.m_PackageName)
+					)
+				;
+				co_await NBootstrapPackage::fg_VerifyArchive(Built.m_File, _Package.m_Bootstrap->m_Identity, fg_Move(Roots));
+			}
+
+			co_return fg_Move(Built);
+		}
+
+		TCFuture<void> fg_ReleasePackage(CStr _RepoDir, NRepository::CRemoteProperties _RemoteProperties, bool _bPretend, FOutput _fOutput)
 		{
 			DMibRequire(_RemoteProperties.m_ReleasePackage);
+
+			auto &ReleasePackage = *_RemoteProperties.m_ReleasePackage;
+
+			for (auto &Package : ReleasePackage.m_Packages)
+			{
+				if (Package.m_MToolFile)
+					co_await fg_CheckMToolVersion(_RepoDir, Package);
+
+				// mib downloads a bootstrap version from the release with this name.
+				if (Package.m_Bootstrap && ReleasePackage.m_ReleaseName != "bootstrap/" + Package.m_Bootstrap->m_Identity.m_Version)
+				{
+					co_return DMibErrorInstance
+						(
+							"For {}, Bootstrap.Version is set to {}, which does not match the release name '{}'"_f
+							<< Package.m_PackageName
+							<< Package.m_Bootstrap->m_Identity.m_Version
+							<< ReleasePackage.m_ReleaseName
+						)
+					;
+				}
+			}
+
+			// An upload can delete the previous asset, so finish all builds and required verification first.
+			TCVector<CBuiltPackage> BuiltPackages;
+			for (auto &Package : ReleasePackage.m_Packages)
+				BuiltPackages.f_InsertLast(co_await fg_BuildPackage(_RepoDir, Package));
+
+			if (_bPretend)
+			{
+				for (auto &Package : BuiltPackages)
+					_fOutput("{} - {}: Would release asset {}\n"_f << _RepoDir << ReleasePackage.m_ReleaseName << Package.m_Name, false);
+
+				co_return {};
+			}
 
 			NWeb::NHTTP::CUrl Url(_RemoteProperties.m_URL);
 			CStr Provider;
@@ -270,15 +422,7 @@ namespace NMib::NBuildSystem
 
 			CStr GitRepository = CStr::fs_Join(Url.f_GetPath(), "/").f_RemoveSuffix(".git");
 
-			auto &ReleasePackage = *_RemoteProperties.m_ReleasePackage;
-
-			for (auto &Package : ReleasePackage.m_Packages)
-			{
-				if (Package.m_MToolFile)
-					co_await fg_CheckMToolVersion(_RepoDir, Package);
-			}
-
-			[[maybe_unused]] auto Release = co_await fg_GetOrCreateRelease
+			auto Release = co_await fg_GetOrCreateRelease
 				(
 					CGetOrCreateRelease
 					{
@@ -292,54 +436,83 @@ namespace NMib::NBuildSystem
 				)
 			;
 
-			for (auto &Package : ReleasePackage.m_Packages)
+			for (auto &Package : BuiltPackages)
 			{
-				CStr SourceFile;
-				CStr CompressedFileName;
-				if (Package.m_bCompress)
-					CompressedFileName = CFile::fs_GetUserHomeDirectory() / ".Malterlib/temp" / fg_FastRandomID() / Package.m_PackageName;
+				bool bDeletedOld = co_await fg_UploadReleaseAsset(HostingProvider, GitRepository, Release, Package.m_Name, Package.m_File);
 
-				auto CleanupFile = g_BlockingActorSubscription / [CompressedFileName]
-					{
-						if (CompressedFileName)
-						{
-							auto CompressedDirectory = CFile::fs_GetPath(CompressedFileName);
-							if (CFile::fs_FileExists(CompressedDirectory))
-								CFile::fs_DeleteDirectoryRecursive(CompressedDirectory);
-						}
-					}
-				;
-
-				if (Package.m_bCompress)
-				{
-					CFile::fs_CreateDirectory(CFile::fs_GetPath(CompressedFileName));
-
-					TCVector<CStr> Params{"-cf", CompressedFileName};
-					Params.f_Insert(Package.m_CompressArguments);
-					Params.f_Insert("--");
-					Params.f_Insert(Package.m_Files);
-
-					co_await NRepository::fg_LaunchBsdTar(Params, _RepoDir);
-
-					SourceFile = CompressedFileName;
-				}
-				else
-				{
-					if (Package.m_Files.f_GetLen() != 1)
-						co_return DMibErrorInstance("When package is not compressed you need to specify exatly one file, not: {vs}"_f << Package.m_Files);
-
-					SourceFile = Package.m_Files[0];
-				}
-
-				bool bDeletedOld = co_await fg_UploadReleaseAsset(HostingProvider, GitRepository, Release, Package.m_PackageName, SourceFile);
-
-				if (bDeletedOld)
-					_fOutput("{} - {}: Updated asset {}\n"_f << _RepoDir << ReleasePackage.m_ReleaseName << Package.m_PackageName, false);
-				else
-					_fOutput("{} - {}: Created asset {}\n"_f << _RepoDir << ReleasePackage.m_ReleaseName << Package.m_PackageName, false);
-
-				co_await CleanupFile->f_Destroy();
+				_fOutput("{} - {}: {} asset {}\n"_f << _RepoDir << ReleasePackage.m_ReleaseName << (bDeletedOld ? "Updated" : "Created") << Package.m_Name, false);
 			}
+
+			co_return {};
+		}
+
+		// All remotes share one signed file list per repository.
+		TCOptional<NRepository::CReleasePackage::CPackage> fg_FindBootstrapPackage(TCVector<NRepository::CRemoteProperties const *> const &_Remotes, CStr const &_RepoDir)
+		{
+			auto fSorted = [](TCVector<CStr> const &_Files)
+				{
+					TCVector<CStr> Files = _Files;
+					Files.f_Sort();
+					return Files;
+				}
+			;
+
+			TCOptional<NRepository::CReleasePackage::CPackage> Found;
+			for (auto *pRemote : _Remotes)
+			{
+				if (!pRemote->m_ReleasePackage)
+					continue;
+
+				for (auto const &Package : pRemote->m_ReleasePackage->m_Packages)
+				{
+					if (!Package.m_Bootstrap)
+						continue;
+
+					if (Found && (fSorted(Found->m_Files) != fSorted(Package.m_Files) || Found->m_Bootstrap != Package.m_Bootstrap))
+						DMibError("All bootstrap packages in '{}' must have the same files and Bootstrap settings"_f << _RepoDir);
+
+					Found = Package;
+				}
+			}
+
+			return Found;
+		}
+
+		TCFuture<void> fg_PrepareBootstrapPackage(CStr _RepoDir, NRepository::CReleasePackage::CPackage _Package, TCVector<CStr> _SignCommand, FOutput _fOutput)
+		{
+			CStr ContentsFile = _RepoDir / NBootstrapPackage::fg_GetSignedContentsFileNames()[0];
+			auto BlockingActor = fg_BlockingActor();
+			co_await
+				(
+					g_Dispatch(BlockingActor)
+					/ [_RepoDir, ContentsFile, Files = _Package.m_Files, Identity = _Package.m_Bootstrap->m_Identity]
+					{
+						auto Contents = NBootstrapPackage::CContents::fs_FromDirectory(_RepoDir, Files, Identity);
+
+						// Discard stale signatures even when the caller omits --sign-command.
+						for (auto const &File : NBootstrapPackage::fg_GetSignedContentsFileNames())
+						{
+							if (CFile::fs_FileExists(_RepoDir / File))
+								CFile::fs_DeleteFile(_RepoDir / File);
+						}
+						CFile::fs_WriteStringToFile(ContentsFile, Contents.f_ToString(), false);
+					}
+					% ("Cannot prepare the bootstrap package {}"_f << _Package.m_PackageName)
+				)
+			;
+			_fOutput("Wrote {}\n"_f << ContentsFile, false);
+
+			if (_SignCommand.f_IsEmpty())
+				co_return {};
+
+			co_await NRepository::fg_LaunchSignCommand(_SignCommand, {"--format", "detached"}, ContentsFile);
+
+			for (auto const &File : NBootstrapPackage::fg_GetSignedContentsFileNames())
+			{
+				if (!CFile::fs_FileExists(_RepoDir / File, EFileAttrib_File))
+					co_return DMibErrorInstance("Signing '{}' did not write '{}'"_f << ContentsFile << File);
+			}
+			_fOutput("Signed {}\n"_f << ContentsFile, false);
 
 			co_return {};
 		}
@@ -350,6 +523,7 @@ namespace NMib::NBuildSystem
 		(
 			CGenerateOptions const &_GenerateOptions
 			, CRepoFilter const &_Filter
+			, CReleasePackageOptions const &_Options
 			, NStorage::TCSharedPointer<CCommandLineControl> const &_pCommandLine
 		)
 		-> TCUnsafeFuture<CBuildSystem::ERetry>
@@ -367,18 +541,32 @@ namespace NMib::NBuildSystem
 
 		for (auto &Repos : FilteredRepositories.m_FilteredRepositories)
 		{
-			TCFutureVector<void> Results;
 			for (auto *pRepo : Repos)
 			{
 				auto &Repo = *pRepo;
 
+				if (_Options.m_bPrepare)
+				{
+					TCVector<CRemoteProperties const *> Remotes{&Repo.m_OriginProperties};
+					for (auto &Remote : Repo.m_Remotes.m_OrderedRemotes)
+						Remotes.f_InsertLast(&Remote.m_Properties);
+
+					auto Package = fg_FindBootstrapPackage(Remotes, Repo.m_Location);
+					if (!Package)
+						continue;
+
+					co_await fg_PrepareBootstrapPackage(Repo.m_Location, *Package, _Options.m_SignCommand, fOutput);
+
+					continue;
+				}
+
 				if (Repo.m_OriginProperties.m_ReleasePackage)
-					co_await fg_ReleasePackage(Repo.m_Location, Repo.m_OriginProperties, fOutput);
+					co_await fg_ReleasePackage(Repo.m_Location, Repo.m_OriginProperties, _Options.m_bPretend, fOutput);
 
 				for (auto &Remote : Repo.m_Remotes.m_OrderedRemotes)
 				{
 					if (Remote.m_Properties.m_ReleasePackage)
-						co_await fg_ReleasePackage(Repo.m_Location, Remote.m_Properties, fOutput);
+						co_await fg_ReleasePackage(Repo.m_Location, Remote.m_Properties, _Options.m_bPretend, fOutput);
 				}
 			}
 		}

@@ -4890,7 +4890,7 @@ namespace NMib::NBuildSystem
 
 				auto &ChildEntityData = ChildEntity.f_Data();
 
-				bool bFatalError = false;
+				bool bFatalError = bIncludeReleasePackage; // Skipping a repository would let release-package succeed without releasing it
 
 				try
 				{
@@ -5067,6 +5067,18 @@ namespace NMib::NBuildSystem
 								{
 									OutPackage.m_MToolFile = (*pMTool)["File"].f_String();
 									OutPackage.m_MToolVersion = (*pMTool)["Version"].f_Integer();
+								}
+								if (auto const *pBootstrap = Package.f_GetMember("Bootstrap", EEJsonType_Object))
+								{
+									auto &Bootstrap = *pBootstrap;
+									OutPackage.m_Bootstrap = CReleasePackage::CBootstrap
+										{
+											.m_Identity = {CStr::fs_ToStr(Bootstrap["Version"].f_Integer()), Bootstrap["Platform"].f_String(), Bootstrap["Architecture"].f_String()}
+											, .m_SignatureCAs = Bootstrap["SignatureCAs"].f_StringArray()
+											, .m_PostQuantumCAs = Bootstrap["PostQuantumCAs"].f_StringArray()
+											, .m_TimestampCAs = Bootstrap["TimestampCAs"].f_StringArray()
+										}
+									;
 								}
 							}
 

@@ -446,6 +446,7 @@ from branch to base that git doesn't track.
 Before changing a signing policy, updating trusted roots or releasing a bootstrap package, read the relevant guide.
 
 - [Manage trusted roots](Documentation/TrustedRoots.md)
+- [Prepare, release and install bootstrap packages](Documentation/BootstrapPackage.md)
 
 ### Generator State
 A generation deletes the files that the previous generation of its build system generated and it doesn't, from the
